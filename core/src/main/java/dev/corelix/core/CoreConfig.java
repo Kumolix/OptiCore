@@ -30,12 +30,56 @@ public final class CoreConfig {
             chunk.unload.delay=5
             # chunk.unload.budget: сколько чанков за тик выгружать после истечения задержки (очередь, а не пачка)
             chunk.unload.budget=2
+            # lod.enabled: дальние чанки в упрощённом виде (в разработке, пока ни на что не влияет)
+            lod.enabled=false
             """;
 
     private final Properties props;
 
-    private CoreConfig(Properties props) {
+    private static volatile CoreConfig current;
+    private final Path file;
+
+    private CoreConfig(Properties props, Path file) {
         this.props = props;
+        this.file = file;
+    }
+
+    /** Загруженный конфиг (null до инициализации ядра). */
+    public static CoreConfig current() {
+        return current;
+    }
+
+    public String get(String key, String def) {
+        return props.getProperty(key, def).trim();
+    }
+
+    /**
+     * Меняет значение и сразу пишет в файл, сохраняя комментарии и остальные строки.
+     * Настройки выгрузки чанков применяются на лету; остальные при следующем запуске.
+     */
+    public synchronized void set(String key, String value) {
+        props.setProperty(key, value);
+        try {
+            java.util.List<String> lines = Files.exists(file)
+                    ? new java.util.ArrayList<>(Files.readAllLines(file, StandardCharsets.UTF_8))
+                    : new java.util.ArrayList<>();
+            boolean found = false;
+            for (int i = 0; i < lines.size(); i++) {
+                String l = lines.get(i).trim();
+                if (!l.startsWith("#") && l.startsWith(key + "=")) {
+                    lines.set(i, key + "=" + value);
+                    found = true;
+                }
+            }
+            if (!found) {
+                lines.add(key + "=" + value);
+            }
+            Files.createDirectories(file.getParent());
+            Files.write(file, lines, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            // настройка всё равно действует до конца сессии
+        }
+        ChunkUnload.configure(chunkUnloadDelaySeconds(), chunkUnloadBudget());
     }
 
     public static CoreConfig load(ModContext ctx) {
@@ -54,7 +98,9 @@ public final class CoreConfig {
         } catch (IOException e) {
             ctx.warn("failed to read config, using defaults: " + e);
         }
-        return new CoreConfig(props);
+        CoreConfig c = new CoreConfig(props, file);
+        current = c;
+        return c;
     }
 
     public Platform platform(Platform detected) {
@@ -116,5 +162,9 @@ public final class CoreConfig {
         } catch (NumberFormatException e) {
             return 2;
         }
+    }
+
+    public boolean lodEnabled() {
+        return Boolean.parseBoolean(props.getProperty("lod.enabled", "false").trim());
     }
 }

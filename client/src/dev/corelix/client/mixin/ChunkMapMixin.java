@@ -32,6 +32,7 @@ public abstract class ChunkMapMixin {
     @Unique private UnloadScheduler corelix$scheduler;
     @Unique private boolean corelix$flushing;
     @Unique private int corelix$statTick;
+    @Unique private int corelix$version;
 
     @Inject(method = "saveAllChunks", at = @At("HEAD"))
     private void corelix$flushBegin(boolean flush, CallbackInfo ci) {
@@ -45,13 +46,24 @@ public abstract class ChunkMapMixin {
 
     @Inject(method = "processUnloads", at = @At("HEAD"))
     private void corelix$deferUnloads(BooleanSupplier hasMoreTime, CallbackInfo ci) {
+        long now = System.nanoTime();
         if (!ChunkUnload.enabled()) {
+            // задержку выключили на лету: всё, что ждало в очереди, отдаём игре
+            if (corelix$scheduler != null && corelix$scheduler.backlog() > 0) {
+                corelix$scheduler.release(now, true, key -> {
+                    ChunkHolder holder = updatingChunkMap.get(key);
+                    return holder != null && !ChunkLevel.isLoaded(holder.getTicketLevel());
+                }, toDrop::add);
+            }
             return;
         }
         if (corelix$scheduler == null) {
             corelix$scheduler = ChunkUnload.newScheduler();
+            corelix$version = ChunkUnload.version();
+        } else if (corelix$version != ChunkUnload.version()) {
+            ChunkUnload.apply(corelix$scheduler);
+            corelix$version = ChunkUnload.version();
         }
-        long now = System.nanoTime();
         if (!corelix$flushing) {
             LongIterator it = toDrop.iterator();
             while (it.hasNext()) {

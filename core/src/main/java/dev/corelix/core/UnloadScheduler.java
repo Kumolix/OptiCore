@@ -16,8 +16,8 @@ import java.util.function.LongPredicate;
  */
 public final class UnloadScheduler {
     private final LinkedHashMap<Long, Long> due = new LinkedHashMap<>();
-    private final long delayNanos;
-    private final int baseBudget;
+    private long delayNanos;
+    private int baseBudget;
 
     // статистика за период (читает профайлер, поэтому volatile-счётчики не нужны: нужен лишь порядок величин)
     private long requested, released, cancelled, maxBacklog;
@@ -58,6 +58,12 @@ public final class UnloadScheduler {
                 cancelled++;
             }
         }
+    }
+
+    /** Применяет новые настройки к уже работающему планировщику (ждущие чанки сохраняют свои сроки). */
+    public void reconfigure(long delayNanos, int baseBudget) {
+        this.delayNanos = delayNanos;
+        this.baseBudget = Math.max(1, baseBudget);
     }
 
     public int backlog() {

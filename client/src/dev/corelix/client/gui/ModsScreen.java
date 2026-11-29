@@ -19,6 +19,9 @@ public final class ModsScreen extends Screen {
 
     @Override
     protected void init() {
+        addRenderableWidget(Button.builder(Component.literal("Corelix settings"),
+                b -> this.minecraft.setScreen(new SettingsScreen(this)))
+                .bounds(this.width / 2 - 100, this.height - 52, 200, 20).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
                 .bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());
     }
@@ -36,7 +39,7 @@ public final class ModsScreen extends Screen {
         int y = 48;
         int left = this.width / 2 - 110;
         for (Mods.Info m : Mods.loaded()) {
-            if (y > this.height - 40) {
+            if (y > this.height - 60) {
                 g.drawString(this.font, "...", left, y, 0xFFA0A0A0);
                 break;
             }

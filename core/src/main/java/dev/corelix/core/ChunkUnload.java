@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class ChunkUnload {
     private static volatile long delayNanos = 5_000_000_000L;
     private static volatile int budget = 2;
+    private static volatile int version;
 
     private static final AtomicLong requested = new AtomicLong();
     private static final AtomicLong released = new AtomicLong();
@@ -17,11 +18,21 @@ public final class ChunkUnload {
     static void configure(double delaySeconds, int budgetPerTick) {
         delayNanos = (long) (Math.max(0, delaySeconds) * 1e9);
         budget = Math.max(1, budgetPerTick);
+        version++;
     }
 
     /** Включена ли задержка (0 секунд = ванильное поведение). */
     public static boolean enabled() {
         return delayNanos > 0;
+    }
+
+    /** Счётчик изменений настроек: планировщик сравнивает и вызывает {@link #apply}. */
+    public static int version() {
+        return version;
+    }
+
+    public static void apply(UnloadScheduler s) {
+        s.reconfigure(delayNanos, budget);
     }
 
     public static UnloadScheduler newScheduler() {
