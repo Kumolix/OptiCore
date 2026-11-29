@@ -22,6 +22,14 @@ public final class CorelixCore implements CorelixMod {
         executor = new CorelixExecutor(threads);
         ctx.info("profile=" + platform + ", worker threads=" + threads);
 
+        if (System.getProperty("max.bg.threads") == null) {
+            int workers = config.workerThreads(platform, Runtime.getRuntime().availableProcessors());
+            if (workers > 0) {
+                // читается игрой при первом обращении к Util.backgroundExecutor, а мы грузимся раньше игры
+                System.setProperty("max.bg.threads", Integer.toString(workers));
+                ctx.info("background worker threads limited to " + workers);
+            }
+        }
         ChunkUnload.configure(config.chunkUnloadDelaySeconds(), config.chunkUnloadBudget());
         if (config.profiler()) {
             Profiler.start(ctx, config.profilerIntervalSeconds());
@@ -29,6 +37,17 @@ public final class CorelixCore implements CorelixMod {
         if (config.gcMonitor()) {
             GcMonitor.start(ctx, config.gcMonitorIntervalSeconds());
         }
+    }
+
+    /** Применяет потолок дальности симуляции из конфига к запрошенному значению. */
+    public static int clampSimulationDistance(int requested) {
+        CoreConfig c = CoreConfig.current();
+        Platform p = profile;
+        if (c == null || p == null) {
+            return requested;
+        }
+        int max = c.simulationDistanceMax(p);
+        return max > 0 ? Math.min(requested, max) : requested;
     }
 
     /** Общий пул фоновых задач. Доступен после {@link #onInit}. */

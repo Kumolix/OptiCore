@@ -23,31 +23,37 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void init() {
         CoreConfig cfg = CoreConfig.current();
-        int x = this.width / 2 - 100;
-        int y = this.height / 6 + 24;
+        int top = 34;
         if (cfg == null) {
             addRenderableWidget(Button.builder(Component.literal("Corelix core is not loaded"), b -> {})
-                    .bounds(x, y, 200, 20).build()).active = false;
+                    .bounds(this.width / 2 - 100, top, 200, 20).build()).active = false;
         } else {
-            addCycle(cfg, x, y, "chunk.unload.delay", "5", DELAYS, v -> v.equals("0")
-                    ? "Chunk unload delay: off" : "Chunk unload delay: " + v + " s",
+            // две колонки по 150: на телефоне высота экрана мала
+            addCycle(cfg, 0, top, "chunk.unload.delay", "5", DELAYS, v -> v.equals("0")
+                    ? "Unload delay: off" : "Unload delay: " + v + " s",
                     "How long an unneeded chunk stays in memory before it is unloaded. Chunks needed again meanwhile are not reloaded.");
-            addCycle(cfg, x, y + 24, "chunk.unload.budget", "2", BUDGETS, v -> "Unloads per tick: " + v,
+            addCycle(cfg, 1, top, "chunk.unload.budget", "2", BUDGETS, v -> "Unloads/tick: " + v,
                     "How many chunks are unloaded per tick once the delay is over. Lower is smoother.");
-            addCycle(cfg, x, y + 48, "profiler", "true", new String[] {"true", "false"},
+            addCycle(cfg, 0, top + 24, "simulation.distance.max", "auto", new String[] {"auto", "0", "6", "8", "10"},
+                    v -> "Sim. cap: " + (v.equals("auto") ? "auto" : v.equals("0") ? "off" : v),
+                    "Caps how far entities and mobs are simulated by the integrated server. Applies when joining a world.");
+            addCycle(cfg, 1, top + 24, "worker.threads", "auto", new String[] {"auto", "0", "2", "3", "4", "6", "8"},
+                    v -> "Workers: " + (v.equals("auto") ? "auto" : v.equals("0") ? "default" : v),
+                    "Background threads for world generation and meshing. Fewer means smoother GC, slower loading. Restart required.");
+            addCycle(cfg, 0, top + 48, "profiler", "true", new String[] {"true", "false"},
                     v -> "Profiler: " + (v.equals("true") ? "ON" : "OFF"),
                     "Writes frame, GC and allocation statistics to the log. Takes effect after restart.");
             Button lod = addRenderableWidget(Button.builder(Component.literal("LOD: in development"), b -> {})
-                    .bounds(x, y + 72, 200, 20)
+                    .bounds(this.width / 2 + 5, top + 48, 150, 20)
                     .tooltip(Tooltip.create(Component.literal("Distant chunks in a simplified form. Not implemented yet.")))
                     .build());
             lod.active = false;
         }
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
-                .bounds(x, this.height - 28, 200, 20).build());
+                .bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());
     }
 
-    private void addCycle(CoreConfig cfg, int x, int y, String key, String def, String[] values,
+    private void addCycle(CoreConfig cfg, int col, int y, String key, String def, String[] values,
             java.util.function.Function<String, String> label, String hint) {
         Button b = addRenderableWidget(Button.builder(Component.literal(label.apply(normalize(cfg.get(key, def)))), btn -> {
             String cur = normalize(cfg.get(key, def));
@@ -60,7 +66,7 @@ public final class SettingsScreen extends Screen {
             String next = values[(i + 1) % values.length];
             cfg.set(key, next);
             btn.setMessage(Component.literal(label.apply(next)));
-        }).bounds(x, y, 200, 20).tooltip(Tooltip.create(Component.literal(hint))).build());
+        }).bounds(this.width / 2 + (col == 0 ? -155 : 5), y, 150, 20).tooltip(Tooltip.create(Component.literal(hint))).build());
     }
 
     private static String normalize(String v) {

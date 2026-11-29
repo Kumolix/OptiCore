@@ -30,6 +30,12 @@ public final class CoreConfig {
             chunk.unload.delay=5
             # chunk.unload.budget: сколько чанков за тик выгружать после истечения задержки (очередь, а не пачка)
             chunk.unload.budget=2
+            # worker.threads: число фоновых потоков игры (генерация, меши, ввод-вывод). auto = на телефоне половина ядер
+            # (меньше одновременной аллокации и пауз GC), на ПК как в ваниле. Нужен перезапуск.
+            worker.threads=auto
+            # simulation.distance.max: потолок дальности симуляции во встроенном сервере в чанках (auto = на телефоне 8,
+            # на ПК без ограничения; 0 = без ограничения). Влияет на тики мобов и сущностей. Действует при входе в мир.
+            simulation.distance.max=auto
             # lod.enabled: дальние чанки в упрощённом виде (в разработке, пока ни на что не влияет)
             lod.enabled=false
             """;
@@ -166,5 +172,31 @@ public final class CoreConfig {
 
     public boolean lodEnabled() {
         return Boolean.parseBoolean(props.getProperty("lod.enabled", "false").trim());
+    }
+
+    /** Число фоновых потоков или 0, если оставить решение игре. */
+    public int workerThreads(Platform platform, int cores) {
+        String v = props.getProperty("worker.threads", "auto").trim();
+        if (v.equalsIgnoreCase("auto")) {
+            return platform == Platform.MOBILE ? Math.max(2, cores / 2) : 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(v));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** Потолок дальности симуляции или 0 (без ограничения). */
+    public int simulationDistanceMax(Platform platform) {
+        String v = props.getProperty("simulation.distance.max", "auto").trim();
+        if (v.equalsIgnoreCase("auto")) {
+            return platform == Platform.MOBILE ? 8 : 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(v));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 }

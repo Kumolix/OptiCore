@@ -7,6 +7,7 @@
   "client": [
     "ChunkMapMixin",
     "ClientPacketListenerMixin",
+    "DistanceManagerMixin",
     "GameRendererMixin",
     "GlStateManagerMixin",
     "GuiMixin",
