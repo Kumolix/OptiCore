@@ -22,6 +22,7 @@ public final class CorelixCore implements CorelixMod {
         executor = new CorelixExecutor(threads);
         ctx.info("profile=" + platform + ", worker threads=" + threads);
 
+        ChunkUnload.configure(config.chunkUnloadDelaySeconds(), config.chunkUnloadBudget());
         if (config.profiler()) {
             Profiler.start(ctx, config.profilerIntervalSeconds());
         }

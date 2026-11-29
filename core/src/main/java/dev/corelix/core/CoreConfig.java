@@ -26,6 +26,10 @@ public final class CoreConfig {
             # profiler: раз в период печатать в лог время кадров, обработку чанков и паузы GC (строки PROFILE)
             profiler=true
             profiler.interval=10
+            # chunk.unload.delay: выгружать ненужный чанк через N секунд после того, как он стал ненужным (0 = как в ванили)
+            chunk.unload.delay=5
+            # chunk.unload.budget: сколько чанков за тик выгружать после истечения задержки (очередь, а не пачка)
+            chunk.unload.budget=2
             """;
 
     private final Properties props;
@@ -95,6 +99,22 @@ public final class CoreConfig {
             return Math.max(2, Integer.parseInt(props.getProperty("profiler.interval", "10").trim()));
         } catch (NumberFormatException e) {
             return 10;
+        }
+    }
+
+    public double chunkUnloadDelaySeconds() {
+        try {
+            return Math.max(0, Double.parseDouble(props.getProperty("chunk.unload.delay", "5").trim()));
+        } catch (NumberFormatException e) {
+            return 5;
+        }
+    }
+
+    public int chunkUnloadBudget() {
+        try {
+            return Math.max(1, Integer.parseInt(props.getProperty("chunk.unload.budget", "2").trim()));
+        } catch (NumberFormatException e) {
+            return 2;
         }
     }
 }
