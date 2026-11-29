@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p dist/mods dist/libs
           cp loader/build/libs/corelix-loader.jar dist/
-          cp core/build/libs/corelix-core.jar client/build/corelix-client.jar dist/mods/
+          cp core/build/libs/corelix-core.jar client/build/corelix-client.jar fabricore/build/libs/corelix-fabricore.jar dist/mods/
           cp mixin-support/build/bundle/*.jar dist/libs/
           cp remap/build/libs/corelix-remap.jar dist/libs/
           echo "${TAG}" > dist/VERSION
