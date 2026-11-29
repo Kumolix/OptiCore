@@ -68,6 +68,8 @@ public final class CorelixMain {
                 initMod(mod, gameDir, loader);
             }
             initMixin(loader, mods);
+            dev.corelix.api.Mods.set(mods.stream()
+                    .map(m -> new dev.corelix.api.Mods.Info(m.id(), m.name(), m.version())).toList());
         } catch (ModLoadException e) {
             Log.error(e.getMessage(), null);
             System.exit(1);

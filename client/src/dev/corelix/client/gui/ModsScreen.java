@@ -1,0 +1,49 @@
+package dev.corelix.client.gui;
+
+import dev.corelix.api.Corelix;
+import dev.corelix.api.Mods;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+
+/** Экран «Моды»: версия Corelix и список загруженных модов. */
+public final class ModsScreen extends Screen {
+    private final Screen parent;
+
+    public ModsScreen(Screen parent) {
+        super(Component.literal("Corelix"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
+                .bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());
+    }
+
+    @Override
+    public void onClose() {
+        this.minecraft.setScreen(parent);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        g.drawCenteredString(this.font, Component.literal("Corelix " + Corelix.version()), this.width / 2, 14, 0xFF55FF55);
+        g.drawCenteredString(this.font, Component.literal(Mods.loaded().size() + " mods"), this.width / 2, 28, 0xFFA0A0A0);
+        int y = 48;
+        int left = this.width / 2 - 110;
+        for (Mods.Info m : Mods.loaded()) {
+            if (y > this.height - 40) {
+                g.drawString(this.font, "...", left, y, 0xFFA0A0A0);
+                break;
+            }
+            g.drawString(this.font, m.name(), left, y, 0xFFFFFFFF);
+            String v = m.version();
+            g.drawString(this.font, v, this.width / 2 + 110 - this.font.width(v), y, 0xFFA0A0A0);
+            y += 14;
+        }
+    }
+}
