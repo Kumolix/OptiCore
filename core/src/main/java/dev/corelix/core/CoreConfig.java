@@ -36,6 +36,8 @@ public final class CoreConfig {
             # simulation.distance.max: потолок дальности симуляции во встроенном сервере в чанках (auto = на телефоне 8,
             # на ПК без ограничения; 0 = без ограничения). Влияет на тики мобов и сущностей. Действует при входе в мир.
             simulation.distance.max=auto
+            # crash.assistant: при крахе печатать в лог разбор причины и писать crash-reports/corelix-last-crash.txt
+            crash.assistant=true
             # lod.enabled: дальние чанки в упрощённом виде (в разработке, пока ни на что не влияет)
             lod.enabled=false
             """;
@@ -198,5 +200,9 @@ public final class CoreConfig {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    public boolean crashAssistant() {
+        return Boolean.parseBoolean(props.getProperty("crash.assistant", "true").trim());
     }
 }

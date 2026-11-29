@@ -43,6 +43,9 @@ public final class SettingsScreen extends Screen {
             addCycle(cfg, 0, top + 48, "profiler", "true", new String[] {"true", "false"},
                     v -> "Profiler: " + (v.equals("true") ? "ON" : "OFF"),
                     "Writes frame, GC and allocation statistics to the log. Takes effect after restart.");
+            addCycle(cfg, 0, top + 72, "crash.assistant", "true", new String[] {"true", "false"},
+                    v -> "Crash assistant: " + (v.equals("true") ? "ON" : "OFF"),
+                    "On a crash, prints the likely cause to the log and saves crash-reports/corelix-last-crash.txt. Restart required.");
             Button lod = addRenderableWidget(Button.builder(Component.literal("LOD: in development"), b -> {})
                     .bounds(this.width / 2 + 5, top + 48, 150, 20)
                     .tooltip(Tooltip.create(Component.literal("Distant chunks in a simplified form. Not implemented yet.")))

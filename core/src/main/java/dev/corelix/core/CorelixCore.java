@@ -30,6 +30,7 @@ public final class CorelixCore implements CorelixMod {
                 ctx.info("background worker threads limited to " + workers);
             }
         }
+        CrashAssistant.configure(config.crashAssistant());
         ChunkUnload.configure(config.chunkUnloadDelaySeconds(), config.chunkUnloadBudget());
         if (config.profiler()) {
             Profiler.start(ctx, config.profilerIntervalSeconds());
