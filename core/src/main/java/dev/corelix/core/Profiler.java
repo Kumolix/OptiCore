@@ -165,7 +165,7 @@ public final class Profiler {
             if (c.startsWith("net.minecraft.client.renderer.chunk") || c.contains("SectionCompiler") || c.contains("SectionRenderDispatcher")) return prefix + "mesh";
             if (c.contains("LightEngine") || c.startsWith("net.minecraft.world.level.lighting")) return prefix + "light";
             if (c.startsWith("net.minecraft.world.level.levelgen") || c.startsWith("net.minecraft.world.level.chunk.status")
-                    || c.contains("ChunkGenerator") || c.contains("WorldGenRegion")) return prefix + "worldgen";
+                    || c.contains("ChunkGenerator") || c.contains("WorldGenRegion")) return prefix + "worldgen:" + worldgenLabel(st);
             if (c.contains("SerializableChunkData") || c.contains("ChunkSerializer") || c.contains("IOWorker") || c.contains("RegionFile")) return prefix + "chunk-io";
             if (c.startsWith("net.minecraft.client.particle")) return prefix + "particles";
             if (c.startsWith("net.minecraft.client.renderer.entity") || c.contains("EntityRenderDispatcher")) return prefix + "entities";
@@ -177,6 +177,18 @@ public final class Profiler {
             if (c.startsWith("net.minecraft.server.level.ServerLevel") || c.startsWith("net.minecraft.world.entity")) return prefix + "entities-tick";
         }
         return prefix + "other:" + otherLabel(st);
+    }
+
+    /** Внутри генерации мира: первый кадр из levelgen (шум, климат, фичи, структуры), чтобы видеть, что именно аллоцирует. */
+    private static String worldgenLabel(StackTraceElement[] st) {
+        for (StackTraceElement e : st) {
+            String c = e.getClassName();
+            if (c.startsWith("net.minecraft.world.level.levelgen") || c.startsWith("net.minecraft.world.level.biome")
+                    || c.startsWith("net.minecraft.world.level.chunk")) {
+                return shortFrame(e);
+            }
+        }
+        return "misc";
     }
 
     /** Для неопознанных стеков: первый кадр самой игры (или первый не-JDK), иначе верхний кадр. Показывает, что именно аллоцирует. */
@@ -247,8 +259,19 @@ public final class Profiler {
                         }
                         long delta = bytes[i] - sampledAllocated.getOrDefault(watched[i], bytes[i]);
                         sampledAllocated.put(watched[i], bytes[i]);
+                        java.lang.Thread.State state = infos[i].getThreadState();
+                        boolean idle = state == java.lang.Thread.State.WAITING || state == java.lang.Thread.State.TIMED_WAITING
+                                || state == java.lang.Thread.State.BLOCKED;
+                        String label;
+                        if (idle) {
+                            // поток уже закончил задачу и ждёт: выделения сделаны ею, а не ожиданием
+                            label = lastLabel.getOrDefault(watched[i], "idle");
+                        } else {
+                            label = classify(infos[i].getThreadName(), infos[i].getStackTrace());
+                            lastLabel.put(watched[i], label);
+                        }
                         if (delta > 0) {
-                            whoBytes.merge(classify(infos[i].getThreadName(), infos[i].getStackTrace()), delta, Long::sum);
+                            whoBytes.merge(label, delta, Long::sum);
                         }
                     }
                 }
@@ -259,6 +282,8 @@ public final class Profiler {
             // выборка недоступна на этой JVM: остаётся итог по потокам
         }
     }
+
+    private static final Map<Long, String> lastLabel = new HashMap<>();
 
     private static String whoSummary() {
         List<Map.Entry<String, Long>> top;
