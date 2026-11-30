@@ -175,7 +175,11 @@ final class FabricRuntime {
                         ctx.info("Intermediary mappings ready in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
                     }
                     Path tmp = cacheDir.resolve(out.getFileName() + ".tmp");
-                    remapper.remapJar(m.path(), tmp);
+                    java.util.Set<String> configs = new HashSet<>();
+                    for (FabricModManifest.MixinConfig mc : m.mixins()) {
+                        configs.add(mc.config());
+                    }
+                    remapper.remapJar(m.path(), tmp, configs);
                     Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
                 }
                 ctx.addToClasspath(out);

@@ -35,8 +35,7 @@ public final class FabricModRemapper {
         this.remapper = new Remapper() {
             @Override
             public String map(String internalName) {
-                String r = maps.classes.get(internalName);
-                return r != null ? r : internalName;
+                return mapClassName(internalName);
             }
 
             @Override
@@ -59,13 +58,29 @@ public final class FabricModRemapper {
         };
     }
 
+    /** Вложенный класс без своей записи (например анонимный $1) получает имя внешнего класса в новых именах плюс суффикс. */
+    private String mapClassName(String name) {
+        String r = maps.classes.get(name);
+        if (r != null) {
+            return r;
+        }
+        int d = name.lastIndexOf('$');
+        if (d > 0 && name.startsWith("net/minecraft/")) {
+            String outer = mapClassName(name.substring(0, d));
+            if (!outer.equals(name.substring(0, d))) {
+                return outer + name.substring(d);
+            }
+        }
+        return name;
+    }
+
     public static FabricModRemapper create(Path tinyV2, Path mojangClientTxt) throws IOException {
         return new FabricModRemapper(FabricMappings.compose(tinyV2, MojangMappings.parse(mojangClientTxt)));
     }
 
     /** Для проверок: во что превращается имя класса, метода и поля Intermediary (или само имя, если его нет). */
     public String mapClass(String intermediary) {
-        return maps.classes.getOrDefault(intermediary, intermediary);
+        return mapClassName(intermediary);
     }
 
     public String mapMethod(String intermediary) {
@@ -90,6 +105,14 @@ public final class FabricModRemapper {
 
     /** Переписывает jar мода. Подписи (META-INF/*.SF и т.п.) выбрасываются: после правки они недействительны. */
     public void remapJar(Path in, Path out) throws IOException {
+        remapJar(in, out, java.util.Set.of());
+    }
+
+    /**
+     * То же, но конфиги Mixin из {@code mixinConfigs} становятся необязательными ("required": false): ошибка в одном миксине
+     * чужого мода тогда пишется в лог, а не роняет игру.
+     */
+    public void remapJar(Path in, Path out, java.util.Set<String> mixinConfigs) throws IOException {
         try (ZipFile zip = new ZipFile(in.toFile());
                 OutputStream os = Files.newOutputStream(out);
                 ZipOutputStream zos = new ZipOutputStream(os)) {
@@ -109,6 +132,9 @@ public final class FabricModRemapper {
                 } else if (name.endsWith(".refmap.json") || name.endsWith(".accesswidener") || name.endsWith(".mixins.json")) {
                     data = remapText(new String(data, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
                 }
+                if (mixinConfigs.contains(name)) {
+                    data = makeOptional(new String(data, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
+                }
                 ZipEntry ne = new ZipEntry(name);
                 ne.setTime(0);
                 zos.putNextEntry(ne);
@@ -116,6 +142,21 @@ public final class FabricModRemapper {
                 zos.closeEntry();
             }
         }
+    }
+
+    private static final Pattern REQUIRED = Pattern.compile("\"required\"\\s*:\\s*true");
+
+    static String makeOptional(String json) {
+        if (REQUIRED.matcher(json).find()) {
+            return REQUIRED.matcher(json).replaceFirst("\"required\": false");
+        }
+        if (!json.contains("\"required\"")) {
+            int brace = json.indexOf('{');
+            if (brace >= 0) {
+                return json.substring(0, brace + 1) + "\"required\": false," + json.substring(brace + 1);
+            }
+        }
+        return json;
     }
 
     byte[] remapClass(byte[] bytes) {

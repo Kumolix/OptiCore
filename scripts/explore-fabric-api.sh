@@ -24,6 +24,17 @@ url = f"https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/{v}/fabric
 open(w + "/fabric-api.jar", "wb").write(urllib.request.urlopen(url, timeout=120).read())
 print("downloaded", url)
 PY
+python3 - "$W" <<'PY'
+import sys, re
+w = sys.argv[1]
+tiny = open(w + "/intermediary.tiny").read().split("\n")
+hits = [l for l in tiny if l.startswith("c\t") and "class_8197" in l and "class_5305" in l]
+print("TINY:", hits[:6])
+moj = open(w + "/client.txt").read().split("\n")
+for h in hits[:3]:
+    obf = h.split("\t")[1]
+    print("MOJMAP for", obf, ":", [l for l in moj if l.endswith(" -> " + obf + ":")][:2])
+PY
 MCLIBS="$(ls "$W"/libs/*.jar | tr '\n' ':')"
 LIBS="$W/explore-libs"; rm -rf "$LIBS"; mkdir -p "$LIBS"; cp "$BUNDLE"/*.jar "$REMAP" "$LIBS/"
 B="$W/explore-build"; rm -rf "$B"; mkdir -p "$B"
