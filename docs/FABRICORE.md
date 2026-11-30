@@ -1,6 +1,6 @@
 # FabriCore API (план, не начато)
 
-Статус: этап 1 готов (модуль `fabricore`: поиск и разбор `fabric.mod.json` в папках `mods` и `fabric-mods`, моды пока не запускаются).
+Статус: этап 1 готов; этап 2 (перевод Intermediary в Mojang, `FabricModRemapper`, проверка в CI) в работе (модуль `fabricore`: поиск и разбор `fabric.mod.json` в папках `mods` и `fabric-mods`, моды пока не запускаются).
 
 Цель: запускать Fabric-моды поверх Corelix. Игроки на Fabric подключаются и так (сетевой протокол не меняется).
 

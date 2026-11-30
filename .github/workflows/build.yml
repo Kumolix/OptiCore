@@ -31,6 +31,11 @@ jobs:
           CORELIX_VERIFY_DIR: ${{ runner.temp }}/corelix-verify
         run: bash scripts/verify-real.sh
 
+      - name: Проверка перевода Intermediary в Mojang (FabriCore)
+        env:
+          CORELIX_VERIFY_DIR: ${{ runner.temp }}/corelix-verify
+        run: bash scripts/verify-fabric.sh
+
       - name: Бандл библиотек (Mixin, ASM, сервис Mixin)
         run: gradle :mixin-support:bundle --stacktrace
 
