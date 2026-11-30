@@ -17,4 +17,5 @@ jobs:
         with:
           gradle-version: '8.14.3'
       - run: gradle build :mixin-support:bundle --stacktrace
+      - run: bash scripts/inspect-loader-api.sh
       - run: bash scripts/explore-fabric-api.sh
