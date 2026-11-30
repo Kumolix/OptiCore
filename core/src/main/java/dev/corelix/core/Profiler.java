@@ -176,7 +176,36 @@ public final class Profiler {
             if (c.startsWith("net.minecraft.server.level.ServerChunkCache") || c.contains("ChunkMap")) return prefix + "chunk-mgmt";
             if (c.startsWith("net.minecraft.server.level.ServerLevel") || c.startsWith("net.minecraft.world.entity")) return prefix + "entities-tick";
         }
-        return prefix + "other";
+        return prefix + "other:" + otherLabel(st);
+    }
+
+    /** Для неопознанных стеков: первый кадр самой игры (или первый не-JDK), иначе верхний кадр. Показывает, что именно аллоцирует. */
+    private static String otherLabel(StackTraceElement[] st) {
+        StackTraceElement firstNonJdk = null;
+        for (StackTraceElement e : st) {
+            String c = e.getClassName();
+            if (c.startsWith("net.minecraft") || c.startsWith("com.mojang") || c.startsWith("dev.corelix")) {
+                return shortFrame(e);
+            }
+            if (firstNonJdk == null && !c.startsWith("java.") && !c.startsWith("jdk.") && !c.startsWith("sun.")) {
+                firstNonJdk = e;
+            }
+        }
+        if (firstNonJdk != null) {
+            return shortFrame(firstNonJdk);
+        }
+        return st.length == 0 ? "empty" : "jdk-" + shortFrame(st[0]);
+    }
+
+    private static String shortFrame(StackTraceElement e) {
+        String c = e.getClassName();
+        c = c.substring(c.lastIndexOf('.') + 1);
+        int d = c.indexOf('$');
+        if (d > 0) {
+            c = c.substring(0, d);
+        }
+        String m = e.getMethodName();
+        return c + "." + (m.startsWith("lambda$") ? "lambda" : m);
     }
 
     private static void sampler() {
@@ -242,7 +271,7 @@ public final class Profiler {
         }
         top.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
         StringBuilder sb = new StringBuilder(" | WHO (MB):");
-        for (int i = 0; i < Math.min(7, top.size()); i++) {
+        for (int i = 0; i < Math.min(9, top.size()); i++) {
             sb.append(i == 0 ? " " : ", ").append(top.get(i).getKey()).append(' ').append(top.get(i).getValue() >> 20);
         }
         return sb.toString();
