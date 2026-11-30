@@ -1,0 +1,268 @@
+package dev.corelix.fabricore;
+
+import dev.corelix.api.ModContext;
+import dev.corelix.api.Mods;
+import dev.corelix.remap.FabricModRemapper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Подключение Fabric-модов: вложенные jar, проверка зависимостей, перевод Intermediary в имена клиента (с кэшем),
+ * добавление в classpath и регистрация конфигов Mixin. Любая ошибка отдельного мода превращается в предупреждение:
+ * игра запускается и без него.
+ */
+final class FabricRuntime {
+    /** Идентификаторы, которые даёт сама игра или загрузчик, их не нужно искать среди модов. */
+    private static final Set<String> BUILTIN = Set.of("minecraft", "java", "fabricloader", "fabric-loader");
+
+    private static final List<LoadedMod> MODS = new CopyOnWriteArrayList<>();
+    private static volatile Path gameDir = Path.of(".");
+    private static volatile ModContext context;
+
+    private FabricRuntime() {}
+
+    static List<LoadedMod> mods() {
+        return MODS;
+    }
+
+    static LoadedMod find(String id) {
+        for (LoadedMod m : MODS) {
+            if (m.manifest().id().equals(id) || m.manifest().provides().contains(id)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    static Path gameDir() {
+        return gameDir;
+    }
+
+    static void info(String m) {
+        ModContext c = context;
+        if (c != null) {
+            c.info(m);
+        }
+    }
+
+    static void warn(String m) {
+        ModContext c = context;
+        if (c != null) {
+            c.warn(m);
+        }
+    }
+
+    static void load(ModContext ctx, List<FabricModManifest> found) {
+        context = ctx;
+        gameDir = ctx.gameDir();
+        if (found.isEmpty()) {
+            return;
+        }
+        try {
+            doLoad(ctx, found);
+        } catch (IOException | RuntimeException | LinkageError e) {
+            ctx.warn("Fabric mods are not loaded: " + e);
+        }
+    }
+
+    private static void doLoad(ModContext ctx, List<FabricModManifest> found) throws IOException {
+        String mappings = System.getProperty("corelix.mappings");
+        Path tiny = locateIntermediary();
+        if (mappings == null || mappings.isBlank() || tiny == null) {
+            ctx.warn("Fabric mods found, but mappings are missing (" + (mappings == null ? "client mappings" : "intermediary")
+                    + "), they will not be loaded");
+            return;
+        }
+        Path clientTxt = Path.of(mappings).toAbsolutePath();
+        Path cacheDir = Path.of(System.getProperty("corelix.cache", gameDir.resolve("corelix").resolve("cache").toString()))
+                .toAbsolutePath().resolve("fabric");
+        Files.createDirectories(cacheDir);
+        String mapsSig = Files.size(tiny) + ":" + Files.getLastModifiedTime(tiny).toMillis() + ":"
+                + Files.size(clientTxt) + ":" + Files.getLastModifiedTime(clientTxt).toMillis();
+
+        // 1. развернуть вложенные jar (jar-in-jar, так устроен Fabric API) и убрать повторы по id
+        Map<String, FabricModManifest> byId = new LinkedHashMap<>();
+        for (FabricModManifest m : found) {
+            expand(m, cacheDir, byId, 0);
+        }
+
+        // 2. убрать моды для сервера и без зависимостей
+        List<FabricModManifest> candidates = new ArrayList<>();
+        for (FabricModManifest m : byId.values()) {
+            if (m.runsOnClient()) {
+                candidates.add(m);
+            }
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            Set<String> present = new HashSet<>(BUILTIN);
+            for (FabricModManifest m : candidates) {
+                present.add(m.id());
+                present.addAll(m.provides());
+            }
+            for (FabricModManifest m : new ArrayList<>(candidates)) {
+                for (String dep : m.depends().keySet()) {
+                    if (!present.contains(dep)) {
+                        ctx.warn("Fabric mod '" + m.id() + "' skipped: requires '" + dep + "', which is not installed");
+                        candidates.remove(m);
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 3. порядок по зависимостям
+        List<FabricModManifest> ordered = new ArrayList<>();
+        Set<String> done = new HashSet<>(BUILTIN);
+        List<FabricModManifest> rest = new ArrayList<>(candidates);
+        while (!rest.isEmpty()) {
+            boolean progress = false;
+            for (FabricModManifest m : new ArrayList<>(rest)) {
+                boolean ready = true;
+                for (String dep : m.depends().keySet()) {
+                    boolean satisfied = done.contains(dep);
+                    if (!satisfied) {
+                        for (FabricModManifest o : ordered) {
+                            if (o.provides().contains(dep)) {
+                                satisfied = true;
+                            }
+                        }
+                    }
+                    if (!satisfied) {
+                        ready = false;
+                        break;
+                    }
+                }
+                if (ready) {
+                    ordered.add(m);
+                    done.add(m.id());
+                    rest.remove(m);
+                    progress = true;
+                }
+            }
+            if (!progress) { // цикл зависимостей: берём как есть
+                ordered.addAll(rest);
+                break;
+            }
+        }
+
+        // 4. перевод имён и подключение
+        FabricModRemapper remapper = null;
+        for (FabricModManifest m : ordered) {
+            try {
+                Path out = cacheDir.resolve(key(m.path(), mapsSig) + ".jar");
+                if (!Files.exists(out)) {
+                    if (remapper == null) {
+                        long t0 = System.nanoTime();
+                        remapper = FabricModRemapper.create(tiny, clientTxt);
+                        ctx.info("Intermediary mappings ready in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+                    }
+                    Path tmp = cacheDir.resolve(out.getFileName() + ".tmp");
+                    remapper.remapJar(m.path(), tmp);
+                    Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                }
+                ctx.addToClasspath(out);
+                for (FabricModManifest.MixinConfig mc : m.mixins()) {
+                    if (!mc.environment().equals("server")) {
+                        ctx.registerMixinConfig(mc.config());
+                    }
+                }
+                MODS.add(new LoadedMod(m, out));
+                Mods.addExternal(new Mods.Info(m.id(), m.name() + " (Fabric)", m.version()));
+                ctx.info("Fabric mod " + m.id() + " " + m.version() + " connected");
+            } catch (IOException | RuntimeException | LinkageError e) {
+                ctx.warn("Fabric mod '" + m.id() + "' skipped: " + e);
+            }
+        }
+    }
+
+    /** Добавляет мод и рекурсивно его вложенные jar. Первый найденный id побеждает. */
+    private static void expand(FabricModManifest m, Path cacheDir, Map<String, FabricModManifest> byId, int depth) {
+        if (byId.putIfAbsent(m.id(), m) != null) {
+            warn("duplicate Fabric mod id '" + m.id() + "' skipped (" + m.path().getFileName() + ")");
+            return;
+        }
+        if (depth > 3 || m.nestedJars().isEmpty()) {
+            return;
+        }
+        try (JarFile jf = new JarFile(m.path().toFile())) {
+            for (String nested : m.nestedJars()) {
+                JarEntry e = jf.getJarEntry(nested);
+                if (e == null) {
+                    continue;
+                }
+                Path target = cacheDir.resolve("nested-" + sha1(m.path().getFileName() + "!" + nested) + ".jar");
+                if (!Files.exists(target)) {
+                    try (InputStream in = jf.getInputStream(e)) {
+                        Path tmp = cacheDir.resolve(target.getFileName() + ".tmp");
+                        Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+                        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+                try (JarFile nj = new JarFile(target.toFile())) {
+                    JarEntry nm = nj.getJarEntry(FabricModManifest.FILE_NAME);
+                    if (nm == null) {
+                        continue;
+                    }
+                    String json = new String(nj.getInputStream(nm).readAllBytes(), StandardCharsets.UTF_8);
+                    expand(FabricModManifest.parse(json.startsWith("﻿") ? json.substring(1) : json, target),
+                            cacheDir, byId, depth + 1);
+                }
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            warn(m.id() + ": cannot read nested jars: " + e);
+        }
+    }
+
+    /** intermediary лежит в бандле рядом с папкой mods: mods/corelix-fabricore.jar -> ../mappings/intermediary.tiny. */
+    private static Path locateIntermediary() {
+        try {
+            Path self = Path.of(FabricRuntime.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            Path candidate = self.toAbsolutePath().getParent().getParent().resolve("mappings").resolve("intermediary.tiny");
+            if (Files.isRegularFile(candidate)) {
+                return candidate;
+            }
+        } catch (Exception ignored) {
+            // нет доступа к расположению jar
+        }
+        String prop = System.getProperty("corelix.intermediary");
+        if (prop != null && Files.isRegularFile(Path.of(prop))) {
+            return Path.of(prop).toAbsolutePath();
+        }
+        return null;
+    }
+
+    private static String key(Path jar, String mapsSig) throws IOException {
+        return sha1(jar.getFileName() + "|" + Files.size(jar) + "|" + Files.getLastModifiedTime(jar).toMillis() + "|" + mapsSig);
+    }
+
+    private static String sha1(String s) {
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-1").digest(s.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.substring(0, 20);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "dev.corelix.fabricore.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftEntrypointMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

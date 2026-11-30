@@ -28,6 +28,9 @@ import java.util.stream.Stream;
  * {@code <gameDir>/mods}), {@code corelix.platform}, {@code corelix.mainClass}.
  */
 public final class CorelixMain {
+    /** Конфиги Mixin, которые моды добавили сами во время onInit (помимо ключа mixins в манифесте). */
+    static final List<String> EXTRA_MIXIN_CONFIGS = new ArrayList<>();
+
     private static final String DEFAULT_MAIN = "net.minecraft.client.main.Main";
 
     private CorelixMain() {}
@@ -113,6 +116,7 @@ public final class CorelixMain {
         for (ModManifest mod : mods) {
             configs.addAll(mod.mixins());
         }
+        configs.addAll(EXTRA_MIXIN_CONFIGS);
         if (configs.isEmpty()) {
             return;
         }

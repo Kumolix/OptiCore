@@ -15,14 +15,18 @@ public final class FabriCore implements CorelixMod {
 
     @Override
     public void onInit(ModContext ctx) {
-        // основная папка mods игрока и отдельная fabric-mods; в mods Corelix сам пропускает не свои jar,
-        // а здесь мы берём из неё те, где есть fabric.mod.json
+        // основная папка mods игрока (её заполняют лаунчеры, мы туда ничего не пишем и ничего не удаляем)
+        // и отдельная fabric-mods, которую мы создаём сами
         Path gameDir = ctx.gameDir();
+        try {
+            java.nio.file.Files.createDirectories(gameDir.resolve("fabric-mods"));
+        } catch (java.io.IOException e) {
+            ctx.warn("cannot create fabric-mods folder: " + e);
+        }
         List<FabricModManifest> all = new java.util.ArrayList<>();
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (String folder : new String[] {"mods", "fabric-mods"}) {
-            Path dir = gameDir.resolve(folder);
-            FabricDiscovery.Result r = FabricDiscovery.scan(dir);
+            FabricDiscovery.Result r = FabricDiscovery.scan(gameDir.resolve(folder));
             for (String p : r.problems()) {
                 if (!p.contains("no fabric.mod.json")) { // чужие и кореликсовские jar в mods не проблема
                     ctx.warn(folder + ": " + p);
@@ -31,15 +35,12 @@ public final class FabriCore implements CorelixMod {
             for (FabricModManifest m : r.mods()) {
                 if (ids.add(m.id())) {
                     all.add(m);
-                    ctx.info("found Fabric mod " + m.id() + " " + m.version() + " in " + folder
-                            + " (not started yet, needs Intermediary remap)");
-                } else {
-                    ctx.warn(folder + ": duplicate Fabric mod id '" + m.id() + "' skipped (" + m.path().getFileName() + ")");
                 }
             }
         }
         mods = List.copyOf(all);
         ctx.info("FabriCore: " + mods.size() + " Fabric mods found (mods, fabric-mods)");
+        FabricRuntime.load(ctx, mods);
     }
 
     public static List<FabricModManifest> mods() {

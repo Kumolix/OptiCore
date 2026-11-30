@@ -43,6 +43,16 @@ final class ModContextImpl implements ModContext {
     }
 
     @Override
+    public void addToClasspath(Path path) {
+        loader.addPath(path);
+    }
+
+    @Override
+    public void registerMixinConfig(String config) {
+        CorelixMain.EXTRA_MIXIN_CONFIGS.add(config);
+    }
+
+    @Override
     public void info(String message) {
         Log.info("[" + modId + "] " + message);
     }

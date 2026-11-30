@@ -11,8 +11,20 @@ public final class Mods {
 
     private Mods() {}
 
+    private static final java.util.List<Info> external = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Моды, которые подключил другой слой совместимости (например FabriCore с Fabric-модами). Показываются после модов Corelix. */
+    public static void addExternal(Info info) {
+        external.add(info);
+    }
+
     public static List<Info> loaded() {
-        return loaded;
+        if (external.isEmpty()) {
+            return loaded;
+        }
+        java.util.List<Info> all = new java.util.ArrayList<>(loaded);
+        all.addAll(external);
+        return all;
     }
 
     /** Вызывается только загрузчиком. */

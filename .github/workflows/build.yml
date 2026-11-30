@@ -49,6 +49,11 @@ jobs:
           CORELIX_VERIFY_DIR: ${{ runner.temp }}/corelix-verify
         run: bash scripts/verify-mixin.sh
 
+      - name: Проверка FabriCore (Fabric-мод в именах Intermediary на настоящем клиенте)
+        env:
+          CORELIX_VERIFY_DIR: ${{ runner.temp }}/corelix-verify
+        run: bash scripts/verify-fabric-mod.sh
+
       - name: Собрать артефакты
         run: |
           mkdir -p dist/mods dist/libs

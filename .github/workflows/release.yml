@@ -47,6 +47,10 @@ jobs:
           cp core/build/libs/corelix-core.jar client/build/corelix-client.jar fabricore/build/libs/corelix-fabricore.jar dist/mods/
           cp mixin-support/build/bundle/*.jar dist/libs/
           cp remap/build/libs/corelix-remap.jar dist/libs/
+          MC="$(grep '^minecraftVersion=' gradle.properties | cut -d= -f2)"
+          mkdir -p dist/mappings
+          curl -fsSL "https://maven.fabricmc.net/net/fabricmc/intermediary/${MC}/intermediary-${MC}-v2.jar" -o /tmp/intermediary.jar
+          python3 -c "import zipfile; open('dist/mappings/intermediary.tiny','wb').write(zipfile.ZipFile('/tmp/intermediary.jar').read('mappings/mappings.tiny'))"
           echo "${TAG}" > dist/VERSION
           (cd dist && zip -r ../corelix-bundle.zip .)
           sha256sum corelix-bundle.zip | cut -d' ' -f1 > corelix-bundle.zip.sha256

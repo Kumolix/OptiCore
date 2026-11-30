@@ -18,6 +18,7 @@ public record FabricModManifest(
         List<MixinConfig> mixins,
         String accessWidener,
         List<String> provides,
+        List<String> nestedJars,
         Path path) {
 
     /** Конфиг Mixin и среда, для которой он нужен ("*", "client" или "server"). */
@@ -76,6 +77,15 @@ public record FabricModManifest(
             }
         }
 
+        List<String> nested = new ArrayList<>();
+        if (m.get("jars") instanceof List<?> jl) {
+            for (Object o : jl) {
+                if (o instanceof Map<?, ?> om && om.get("file") instanceof String f) {
+                    nested.add(f);
+                }
+            }
+        }
+
         return new FabricModManifest(
                 id,
                 version == null ? "0" : version,
@@ -87,6 +97,7 @@ public record FabricModManifest(
                 List.copyOf(mixins),
                 m.get("accessWidener") instanceof String aw ? aw : null,
                 List.copyOf(provides),
+                List.copyOf(nested),
                 jar);
     }
 
