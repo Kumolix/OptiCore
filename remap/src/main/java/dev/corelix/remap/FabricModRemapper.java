@@ -129,7 +129,7 @@ public final class FabricModRemapper {
                 }
                 if (name.endsWith(".class")) {
                     data = remapClass(data);
-                } else if (name.endsWith(".refmap.json") || name.endsWith(".accesswidener") || name.endsWith(".mixins.json")) {
+                } else if (isGameNameFile(name)) {
                     data = remapText(new String(data, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
                 }
                 if (mixinConfigs.contains(name)) {
@@ -142,6 +142,17 @@ public final class FabricModRemapper {
                 zos.closeEntry();
             }
         }
+    }
+
+    /** Текстовые файлы мода, где встречаются имена игры: refmap (Loom называет его *-refmap.json), конфиги Mixin, access widener. */
+    private static boolean isGameNameFile(String name) {
+        if (name.endsWith(".accesswidener")) {
+            return true;
+        }
+        if (!name.endsWith(".json") || name.equals("fabric.mod.json") || name.startsWith("data/") || name.startsWith("assets/")) {
+            return false;
+        }
+        return true;
     }
 
     private static final Pattern REQUIRED = Pattern.compile("\"required\"\\s*:\\s*true");
