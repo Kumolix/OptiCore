@@ -26,7 +26,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * добавление в classpath и регистрация конфигов Mixin. Любая ошибка отдельного мода превращается в предупреждение:
  * игра запускается и без него.
  */
-final class FabricRuntime {
+public final class FabricRuntime {
     /** Идентификаторы, которые даёт сама игра или загрузчик, их не нужно искать среди модов. */
     private static final Set<String> BUILTIN = Set.of("minecraft", "java", "fabricloader", "fabric-loader");
 
@@ -36,11 +36,11 @@ final class FabricRuntime {
 
     private FabricRuntime() {}
 
-    static List<LoadedMod> mods() {
+    public static List<LoadedMod> mods() {
         return MODS;
     }
 
-    static LoadedMod find(String id) {
+    public static LoadedMod find(String id) {
         for (LoadedMod m : MODS) {
             if (m.manifest().id().equals(id) || m.manifest().provides().contains(id)) {
                 return m;
@@ -49,7 +49,7 @@ final class FabricRuntime {
         return null;
     }
 
-    static Path gameDir() {
+    public static Path gameDir() {
         return gameDir;
     }
 

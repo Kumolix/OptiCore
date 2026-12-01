@@ -30,7 +30,7 @@ public final class FabricEntrypoints {
         }
     }
 
-    static <T> List<T> instances(String key, Class<T> type) {
+    public static <T> List<T> instances(String key, Class<T> type) {
         List<T> out = new ArrayList<>();
         for (LoadedMod mod : FabricRuntime.mods()) {
             out.addAll(instances(mod, key, type));
@@ -38,7 +38,7 @@ public final class FabricEntrypoints {
         return out;
     }
 
-    private static <T> List<T> instances(LoadedMod mod, String key, Class<T> type) {
+    public static <T> List<T> instances(LoadedMod mod, String key, Class<T> type) {
         List<T> out = new ArrayList<>();
         for (String name : mod.manifest().entrypoints().getOrDefault(key, List.of())) {
             if (name.contains("::")) {
