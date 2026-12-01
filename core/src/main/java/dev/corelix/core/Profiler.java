@@ -162,7 +162,7 @@ public final class Profiler {
         String prefix = thread.startsWith("Worker-Main") ? "W:" : thread.startsWith("Render thread") ? "R:" : "S:";
         for (StackTraceElement e : st) {
             String c = e.getClassName();
-            if (c.startsWith("net.minecraft.client.renderer.chunk") || c.contains("SectionCompiler") || c.contains("SectionRenderDispatcher")) return prefix + "mesh";
+            if (c.startsWith("net.minecraft.client.renderer.chunk") || c.contains("SectionCompiler") || c.contains("SectionRenderDispatcher")) return prefix + "mesh:" + meshLabel(st);
             if (c.contains("LightEngine") || c.startsWith("net.minecraft.world.level.lighting")) return prefix + "light";
             if (c.startsWith("net.minecraft.world.level.levelgen") || c.startsWith("net.minecraft.world.level.chunk.status")
                     || c.contains("ChunkGenerator") || c.contains("WorldGenRegion")) return prefix + "worldgen:" + worldgenLabel(st);
@@ -177,6 +177,17 @@ public final class Profiler {
             if (c.startsWith("net.minecraft.server.level.ServerLevel") || c.startsWith("net.minecraft.world.entity")) return prefix + "entities-tick";
         }
         return prefix + "other:" + otherLabel(st);
+    }
+
+    /** Внутри построения мешей: самый внутренний кадр игры в стеке (что именно создаёт объекты: модели, блоки, списки). */
+    private static String meshLabel(StackTraceElement[] st) {
+        for (StackTraceElement e : st) {
+            String c = e.getClassName();
+            if (c.startsWith("net.minecraft") || c.startsWith("com.mojang")) {
+                return shortFrame(e);
+            }
+        }
+        return "misc";
     }
 
     /** Внутри генерации мира: первый кадр из levelgen (шум, климат, фичи, структуры), чтобы видеть, что именно аллоцирует. */
