@@ -38,6 +38,8 @@ public final class CoreConfig {
             simulation.distance.max=auto
             # crash.assistant: при крахе печатать в лог разбор причины и писать crash-reports/corelix-last-crash.txt
             crash.assistant=true
+            # heap.tuning: куча растёт быстрее и не сжимается (меньше полных сборок мусора при заполненной на треть куче)
+            heap.tuning=true
             # culling.entities: не рисовать сущности (мобы, предметы, рамки), закрытые от камеры полными блоками
             culling.entities=true
             # lod.enabled: дальние чанки в упрощённом виде (в разработке, пока ни на что не влияет)
@@ -203,6 +205,10 @@ public final class CoreConfig {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    public boolean heapTuning() {
+        return Boolean.parseBoolean(props.getProperty("heap.tuning", "true").trim());
     }
 
     public boolean cullingEntities() {

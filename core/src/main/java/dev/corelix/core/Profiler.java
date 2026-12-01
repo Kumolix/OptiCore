@@ -391,7 +391,7 @@ public final class Profiler {
                 Runtime rt = Runtime.getRuntime();
                 line += " | GC pauses " + gcs + ", sum " + gcSum + " ms, worst " + gcMax + " ms"
                         + (gcMax > 0 ? " (" + gcWorst + ")" : "")
-                        + " | heap " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + "/" + (rt.maxMemory() >> 20) + " MB"
+                        + " | heap " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + "/" + (rt.totalMemory() >> 20) + " committed/" + (rt.maxMemory() >> 20) + " max MB"
                         + allocationSummary() + whoSummary() + ChunkUnload.reportAndReset() + EntityCulling.reportAndReset();
                 ctx.info("PROFILE " + line);
             }
