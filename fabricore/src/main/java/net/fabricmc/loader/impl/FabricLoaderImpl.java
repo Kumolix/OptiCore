@@ -165,6 +165,11 @@ public final class FabricLoaderImpl implements FabricLoader {
         }
 
         @Override
+        public Object put(String key, Object value) {
+            return map.put(key, value);
+        }
+
+        @Override
         public Object putIfAbsent(String key, Object value) {
             return map.putIfAbsent(key, value);
         }
