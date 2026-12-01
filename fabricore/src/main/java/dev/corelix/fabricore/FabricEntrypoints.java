@@ -42,7 +42,10 @@ public final class FabricEntrypoints {
         List<T> out = new ArrayList<>();
         for (String name : mod.manifest().entrypoints().getOrDefault(key, List.of())) {
             if (name.contains("::")) {
-                FabricRuntime.warn(mod.manifest().id() + ": entrypoint '" + name + "' (method reference) is not supported yet");
+                T ref = methodReference(mod, name, type);
+                if (ref != null) {
+                    out.add(ref);
+                }
                 continue;
             }
             try {
@@ -57,6 +60,56 @@ public final class FabricEntrypoints {
             }
         }
         return out;
+    }
+
+    /** "pkg.Class::method": для интерфейса вызова без аргументов (ModInitializer и т.п.) создаём прокси на этот метод. */
+    private static <T> T methodReference(LoadedMod mod, String ref, Class<T> type) {
+        String id = mod.manifest().id();
+        if (!type.isInterface()) {
+            FabricRuntime.warn(id + ": entrypoint '" + ref + "' needs an interface type, got " + type.getName());
+            return null;
+        }
+        int at = ref.indexOf("::");
+        String cn = ref.substring(0, at);
+        String mn = ref.substring(at + 2);
+        try {
+            Class<?> cls = Class.forName(cn, true, FabricEntrypoints.class.getClassLoader());
+            java.lang.reflect.Method target = null;
+            for (java.lang.reflect.Method m : cls.getDeclaredMethods()) {
+                if (m.getName().equals(mn) && m.getParameterCount() == 0) {
+                    target = m;
+                    break;
+                }
+            }
+            if (target == null) {
+                FabricRuntime.warn(id + ": no no-arg method for entrypoint '" + ref + "'");
+                return null;
+            }
+            target.setAccessible(true);
+            final java.lang.reflect.Method call = target;
+            final Object instance = java.lang.reflect.Modifier.isStatic(call.getModifiers())
+                    ? null
+                    : cls.getDeclaredConstructor().newInstance();
+            Object proxy = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (p, m, args) -> {
+                if (m.getDeclaringClass() == Object.class) {
+                    return switch (m.getName()) {
+                        case "toString" -> ref;
+                        case "hashCode" -> System.identityHashCode(p);
+                        default -> p == args[0];
+                    };
+                }
+                try {
+                    call.invoke(instance);
+                } catch (java.lang.reflect.InvocationTargetException e) {
+                    throw e.getCause();
+                }
+                return null;
+            });
+            return type.cast(proxy);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            FabricRuntime.warn(id + ": cannot create entrypoint " + ref + " (" + e + ")");
+            return null;
+        }
     }
 
     private static void guard(LoadedMod mod, String key, Runnable r) {

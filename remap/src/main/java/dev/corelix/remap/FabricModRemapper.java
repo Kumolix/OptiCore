@@ -44,12 +44,20 @@ public final class FabricModRemapper {
                     String r = maps.methods.get(name);
                     return r != null ? r : name;
                 }
+                if (name.startsWith("comp_")) {
+                    // доступ к компоненту record: метод называется как компонент
+                    String r = maps.methods.get(name);
+                    if (r == null) {
+                        r = maps.fields.get(name);
+                    }
+                    return r != null ? r : name;
+                }
                 return name;
             }
 
             @Override
             public String mapFieldName(String owner, String name, String descriptor) {
-                if (name.startsWith("field_")) {
+                if (name.startsWith("field_") || name.startsWith("comp_")) {
                     String r = maps.fields.get(name);
                     return r != null ? r : name;
                 }
