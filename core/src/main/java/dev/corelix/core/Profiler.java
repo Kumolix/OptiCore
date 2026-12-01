@@ -173,10 +173,21 @@ public final class Profiler {
             if (c.startsWith("net.minecraft.client.gui")) return prefix + "gui";
             if (c.contains("LevelRenderer")) return prefix + "level-render";
             if (c.contains("ClientPacketListener") || c.contains("ClientChunkCache") || c.startsWith("net.minecraft.network")) return prefix + "network";
-            if (c.startsWith("net.minecraft.server.level.ServerChunkCache") || c.contains("ChunkMap")) return prefix + "chunk-mgmt";
-            if (c.startsWith("net.minecraft.server.level.ServerLevel") || c.startsWith("net.minecraft.world.entity")) return prefix + "entities-tick";
+            if (c.startsWith("net.minecraft.server.level.ServerChunkCache") || c.contains("ChunkMap")) return prefix + "chunk-mgmt:" + gameFrame(st);
+            if (c.startsWith("net.minecraft.server.level.ServerLevel") || c.startsWith("net.minecraft.world.entity")) return prefix + "entities-tick:" + gameFrame(st);
         }
         return prefix + "other:" + otherLabel(st);
+    }
+
+    /** Самый внутренний кадр игры в стеке (для подписей «кто мусорит» на сервере). */
+    private static String gameFrame(StackTraceElement[] st) {
+        for (StackTraceElement e : st) {
+            String c = e.getClassName();
+            if (c.startsWith("net.minecraft") || c.startsWith("com.mojang")) {
+                return shortFrame(e);
+            }
+        }
+        return "misc";
     }
 
     /** Внутри построения мешей: самый внутренний кадр игры в стеке (что именно создаёт объекты: модели, блоки, списки). */
