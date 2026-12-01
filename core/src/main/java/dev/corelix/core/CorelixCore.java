@@ -32,6 +32,7 @@ public final class CorelixCore implements CorelixMod {
         }
         CrashAssistant.configure(config.crashAssistant());
         ChunkUnload.configure(config.chunkUnloadDelaySeconds(), config.chunkUnloadBudget());
+        EntityCulling.configure(config.cullingEntities());
         if (config.profiler()) {
             Profiler.start(ctx, config.profilerIntervalSeconds());
         }

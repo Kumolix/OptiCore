@@ -46,6 +46,9 @@ public final class SettingsScreen extends Screen {
             addCycle(cfg, 0, top + 72, "crash.assistant", "true", new String[] {"true", "false"},
                     v -> "Crash assistant: " + (v.equals("true") ? "ON" : "OFF"),
                     "On a crash, prints the likely cause to the log and saves crash-reports/corelix-last-crash.txt. Restart required.");
+            addCycle(cfg, 1, top + 72, "culling.entities", "true", new String[] {"true", "false"},
+                    v -> "Entity culling: " + (v.equals("true") ? "ON" : "OFF"),
+                    "Does not draw entities hidden behind solid blocks. Takes effect immediately.");
             Button lod = addRenderableWidget(Button.builder(Component.literal("LOD: in development"), b -> {})
                     .bounds(this.width / 2 + 5, top + 48, 150, 20)
                     .tooltip(Tooltip.create(Component.literal("Distant chunks in a simplified form. Not implemented yet.")))

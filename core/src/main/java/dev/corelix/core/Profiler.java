@@ -370,7 +370,7 @@ public final class Profiler {
                 line += " | GC pauses " + gcs + ", sum " + gcSum + " ms, worst " + gcMax + " ms"
                         + (gcMax > 0 ? " (" + gcWorst + ")" : "")
                         + " | heap " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + "/" + (rt.maxMemory() >> 20) + " MB"
-                        + allocationSummary() + whoSummary() + ChunkUnload.reportAndReset();
+                        + allocationSummary() + whoSummary() + ChunkUnload.reportAndReset() + EntityCulling.reportAndReset();
                 ctx.info("PROFILE " + line);
             }
         } catch (InterruptedException e) {

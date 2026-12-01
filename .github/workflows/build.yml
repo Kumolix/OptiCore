@@ -23,6 +23,9 @@ jobs:
       - name: Сборка
         run: gradle build --stacktrace
 
+      - name: Проверка окклюзии сущностей
+        run: bash scripts/test-culling.sh
+
       - name: Дымовой тест
         run: bash scripts/smoke.sh
 
