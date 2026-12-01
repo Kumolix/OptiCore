@@ -1,6 +1,6 @@
 package dev.corelix.core;
 
-import dev.corelix.loader.api.ModContext;
+import dev.corelix.api.ModContext;
 
 import java.lang.management.ManagementFactory;
 
