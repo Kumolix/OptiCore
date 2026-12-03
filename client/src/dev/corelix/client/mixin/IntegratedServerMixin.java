@@ -28,6 +28,6 @@ public abstract class IntegratedServerMixin {
 
     @Inject(method = "tickServer", at = @At("RETURN"))
     private void corelix$lodSample(BooleanSupplier hasTimeLeft, CallbackInfo ci) {
-        LodSampler.tick((IntegratedServer) (Object) this);
+        LodSampler.tick((IntegratedServer) (Object) this, hasTimeLeft);
     }
 }

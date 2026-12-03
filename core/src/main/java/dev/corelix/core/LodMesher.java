@@ -6,6 +6,8 @@ public final class LodMesher {
     public static final int REGION = 8;
     /** Насколько ниже настоящей поверхности рисуется LOD, чтобы настоящие блоки перекрывали его без мерцания. */
     private static final float SINK = 1.0f;
+    /** Если сосед ещё не загружен, стенка идёт вниз на столько блоков, чтобы край не висел в воздухе тонкой лентой. */
+    private static final float SKIRT = 24.0f;
 
     public interface QuadSink {
         void quad(float x0, float y0, float z0, float x1, float y1, float z1,
@@ -49,33 +51,33 @@ public final class LodMesher {
                         quads++;
                         int gx = cx * g + i;
                         int gz = cz * g + j;
-                        // север (-z) и юг (+z)
-                        Integer n = height(store, gx, gz - 1);
-                        if (n != null && n - SINK < h) {
-                            out.quad(x0, n - SINK, z0, x0, h, z0, x1, h, z0, x1, n - SINK, z0, argb(rgb, 0.8f));
-                            quads++;
-                        }
-                        n = height(store, gx, gz + 1);
-                        if (n != null && n - SINK < h) {
-                            out.quad(x0, n - SINK, z1, x1, n - SINK, z1, x1, h, z1, x0, h, z1, argb(rgb, 0.8f));
-                            quads++;
-                        }
-                        // запад (-x) и восток (+x)
-                        n = height(store, gx - 1, gz);
-                        if (n != null && n - SINK < h) {
-                            out.quad(x0, n - SINK, z0, x0, n - SINK, z1, x0, h, z1, x0, h, z0, argb(rgb, 0.6f));
-                            quads++;
-                        }
-                        n = height(store, gx + 1, gz);
-                        if (n != null && n - SINK < h) {
-                            out.quad(x1, n - SINK, z0, x1, h, z0, x1, h, z1, x1, n - SINK, z1, argb(rgb, 0.6f));
-                            quads++;
-                        }
+                        // север (-z), юг (+z), запад (-x), восток (+x)
+                        quads += wall(store, out, gx, gz - 1, h, x0, z0, x1, z0, true, rgb, 0.8f);
+                        quads += wall(store, out, gx, gz + 1, h, x0, z1, x1, z1, false, rgb, 0.8f);
+                        quads += wall(store, out, gx - 1, gz, h, x0, z0, x0, z1, false, rgb, 0.6f);
+                        quads += wall(store, out, gx + 1, gz, h, x1, z0, x1, z1, true, rgb, 0.6f);
                     }
                 }
             }
         }
         return quads;
+    }
+
+    /** Вертикальная стенка вдоль ребра (ax,az)-(bx,bz) до высоты соседа (или вниз на SKIRT, если соседа нет). */
+    private static int wall(LodStore store, QuadSink out, int ngx, int ngz, float h,
+            float ax, float az, float bx, float bz, boolean flip, int rgb, float shade) {
+        Integer n = height(store, ngx, ngz);
+        float low = n == null ? h - SKIRT : n - SINK;
+        if (low >= h) {
+            return 0;
+        }
+        int c = argb(rgb, shade);
+        if (flip) {
+            out.quad(ax, low, az, ax, h, az, bx, h, bz, bx, low, bz, c);
+        } else {
+            out.quad(ax, low, az, bx, low, bz, bx, h, bz, ax, h, az, c);
+        }
+        return 1;
     }
 
     private static Integer height(LodStore store, int gx, int gz) {

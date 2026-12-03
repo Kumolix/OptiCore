@@ -23,8 +23,12 @@ import java.util.List;
  * Высота берётся из шума генератора (одна колонка за раз), цвет из биома. Работает короткими порциями на потоке сервера.
  */
 public final class LodSampler {
-    /** Сколько наносекунд за тик можно потратить. */
-    private static final long BUDGET_NANOS = 1_500_000L;
+    /** Бюджет за тик, если серверу некогда (иначе тик растянется). */
+    private static final long BUDGET_NANOS = 1_000_000L;
+    /** Бюджет, пока тик укладывается в 50 мс и у сервера есть запас. */
+    private static final long BUDGET_SPARE_NANOS = 8_000_000L;
+    /** Дальше этого расстояния (в чанках) берём 2x2 точки вместо 4x4 и дублируем: горы появляются в ~3 раза быстрее. */
+    private static final int COARSE_FROM = 12;
 
     private static List<long[]> queue = new ArrayList<>();
     private static int index;
@@ -34,7 +38,7 @@ public final class LodSampler {
 
     private LodSampler() {}
 
-    public static void tick(MinecraftServer server) {
+    public static void tick(MinecraftServer server, java.util.function.BooleanSupplier hasTimeLeft) {
         if (!LodClient.active()) {
             return;
         }
@@ -57,13 +61,20 @@ public final class LodSampler {
         LodStore store = LodStore.of(LodClient.OVERWORLD);
         ChunkGenerator gen = level.getChunkSource().getGenerator();
         RandomState random = level.getChunkSource().randomState();
-        long deadline = System.nanoTime() + BUDGET_NANOS;
-        while (index < queue.size() && System.nanoTime() < deadline) {
+        long start = System.nanoTime();
+        long deadline = start + BUDGET_NANOS;
+        long spare = start + BUDGET_SPARE_NANOS;
+        while (index < queue.size()) {
+            long now = System.nanoTime();
+            if (now >= deadline && (now >= spare || !hasTimeLeft.getAsBoolean())) {
+                break;
+            }
             long[] c = queue.get(index++);
             int cx = (int) c[0];
             int cz = (int) c[1];
             if (!store.has(cx, cz)) {
-                store.put(cx, cz, sample(level, gen, random, cx, cz));
+                int d = Math.max(Math.abs(cx - baseX), Math.abs(cz - baseZ));
+                store.put(cx, cz, sample(level, gen, random, cx, cz, d >= COARSE_FROM));
             }
         }
     }
@@ -87,14 +98,15 @@ public final class LodSampler {
         queue.sort((a, b) -> Long.compare(a[2], b[2]));
     }
 
-    private static LodStore.Cell sample(ServerLevel level, ChunkGenerator gen, RandomState random, int cx, int cz) {
+    private static LodStore.Cell sample(ServerLevel level, ChunkGenerator gen, RandomState random, int cx, int cz, boolean coarse) {
         LodStore.Cell cell = new LodStore.Cell();
         int g = LodStore.GRID;
         int sea = gen.getSeaLevel();
-        for (int j = 0; j < g; j++) {
-            for (int i = 0; i < g; i++) {
-                int x = cx * 16 + i * 4 + 2;
-                int z = cz * 16 + j * 4 + 2;
+        int step = coarse ? 2 : 1;
+        for (int j = 0; j < g; j += step) {
+            for (int i = 0; i < g; i += step) {
+                int x = cx * 16 + i * 4 + (coarse ? 4 : 2);
+                int z = cz * 16 + j * 4 + (coarse ? 4 : 2);
                 int top = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
                 boolean water = false;
                 if (top <= sea + 1) {
@@ -102,8 +114,13 @@ public final class LodSampler {
                     water = floor < top;
                 }
                 Holder<Biome> biome = gen.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler());
-                cell.height[j * g + i] = (short) top;
-                cell.rgb[j * g + i] = color(biome, top, water, x, z);
+                int rgb = color(biome, top, water, x, z);
+                for (int dj = 0; dj < step; dj++) {
+                    for (int di = 0; di < step; di++) {
+                        cell.height[(j + dj) * g + i + di] = (short) top;
+                        cell.rgb[(j + dj) * g + i + di] = rgb;
+                    }
+                }
             }
         }
         return cell;
