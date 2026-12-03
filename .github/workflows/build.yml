@@ -26,6 +26,9 @@ jobs:
       - name: Проверка окклюзии сущностей
         run: bash scripts/test-culling.sh
 
+      - name: Проверка логики LOD
+        run: bash scripts/test-lod.sh
+
       - name: Дымовой тест
         run: bash scripts/smoke.sh
 

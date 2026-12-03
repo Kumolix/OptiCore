@@ -42,8 +42,8 @@ public final class CoreConfig {
             heap.tuning=true
             # culling.entities: не рисовать сущности (мобы, предметы, рамки), закрытые от камеры полными блоками
             culling.entities=true
-            # lod.enabled: дальние чанки в упрощённом виде (в разработке, пока ни на что не влияет)
-            lod.enabled=false
+            # lod.percent: какая доля дальности (32 чанка) рисуется упрощённо (LOD): off, 10, 25, 50, 75, 90 (90 = 30 из 32)
+            lod.percent=off
             """;
 
     private final Properties props;
@@ -93,6 +93,7 @@ public final class CoreConfig {
         }
         ChunkUnload.configure(chunkUnloadDelaySeconds(), chunkUnloadBudget());
         EntityCulling.configure(cullingEntities());
+        LodSettings.configure(lodPercent());
     }
 
     public static CoreConfig load(ModContext ctx) {
@@ -177,8 +178,8 @@ public final class CoreConfig {
         }
     }
 
-    public boolean lodEnabled() {
-        return Boolean.parseBoolean(props.getProperty("lod.enabled", "false").trim());
+    public String lodPercent() {
+        return props.getProperty("lod.percent", "off").trim();
     }
 
     /** Число фоновых потоков или 0, если оставить решение игре. */

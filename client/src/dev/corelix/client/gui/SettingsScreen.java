@@ -49,11 +49,10 @@ public final class SettingsScreen extends Screen {
             addCycle(cfg, 1, top + 72, "culling.entities", "true", new String[] {"true", "false"},
                     v -> "Entity culling: " + (v.equals("true") ? "ON" : "OFF"),
                     "Does not draw entities hidden behind solid blocks. Takes effect immediately.");
-            Button lod = addRenderableWidget(Button.builder(Component.literal("LOD: in development"), b -> {})
-                    .bounds(this.width / 2 + 5, top + 48, 150, 20)
-                    .tooltip(Tooltip.create(Component.literal("Distant chunks in a simplified form. Not implemented yet.")))
-                    .build());
-            lod.active = false;
+            addCycle(cfg, 1, top + 48, "lod.percent", "off", dev.corelix.core.LodSettings.VALUES,
+                    v -> "LOD: " + (v.equals("off") ? "OFF" : v + "% (" + dev.corelix.core.LodSettings.lodChunks(
+                            dev.corelix.core.LodSettings.parse(v)) + "/" + dev.corelix.core.LodSettings.TOTAL + ")"),
+                    "Distant terrain in a simplified form. The percent is the share of 32 chunks drawn as LOD, the rest are real chunks. Overworld only. Rejoin the world after changing.");
         }
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
                 .bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());

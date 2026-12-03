@@ -6,6 +6,7 @@
   "mixins": [],
   "client": [
     "ChunkMapMixin",
+    "ClientChunkCacheMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
     "DistanceManagerMixin",
@@ -13,6 +14,10 @@
     "GameRendererMixin",
     "GlStateManagerMixin",
     "GuiMixin",
+    "IntegratedServerMixin",
+    "LodGameRendererMixin",
+    "LodLevelRendererMixin",
+    "OptionsMixin",
     "LevelRendererMixin",
     "DebugScreenOverlayMixin",
     "MinecraftMixin",

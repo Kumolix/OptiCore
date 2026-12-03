@@ -1,0 +1,90 @@
+package dev.corelix.core;
+
+/** Строит из {@link LodStore} четырёхугольники для региона 8x8 чанков. Не зависит от Minecraft. */
+public final class LodMesher {
+    /** Размер региона в чанках. */
+    public static final int REGION = 8;
+    /** Насколько ниже настоящей поверхности рисуется LOD, чтобы настоящие блоки перекрывали его без мерцания. */
+    private static final float SINK = 1.0f;
+
+    public interface QuadSink {
+        void quad(float x0, float y0, float z0, float x1, float y1, float z1,
+                float x2, float y2, float z2, float x3, float y3, float z3, int argb);
+    }
+
+    private LodMesher() {}
+
+    /**
+     * Координаты x и z отсчитываются от начала региона (rx*128, rz*128), y абсолютная.
+     *
+     * @return число построенных четырёхугольников
+     */
+    public static int build(LodStore store, int regionX, int regionZ, QuadSink out) {
+        int quads = 0;
+        int g = LodStore.GRID;
+        for (int lz = 0; lz < REGION; lz++) {
+            for (int lx = 0; lx < REGION; lx++) {
+                int cx = regionX * REGION + lx;
+                int cz = regionZ * REGION + lz;
+                LodStore.Cell cell = store.get(cx, cz);
+                if (cell == null) {
+                    continue;
+                }
+                for (int j = 0; j < g; j++) {
+                    for (int i = 0; i < g; i++) {
+                        int idx = j * g + i;
+                        float h = cell.height[idx] - SINK;
+                        int rgb = cell.rgb[idx];
+                        float x0 = lx * 16 + i * 4;
+                        float z0 = lz * 16 + j * 4;
+                        float x1 = x0 + 4;
+                        float z1 = z0 + 4;
+                        out.quad(x0, h, z0, x0, h, z1, x1, h, z1, x1, h, z0, argb(rgb, 1.0f));
+                        quads++;
+                        int gx = cx * g + i;
+                        int gz = cz * g + j;
+                        // север (-z) и юг (+z)
+                        Integer n = height(store, gx, gz - 1);
+                        if (n != null && n - SINK < h) {
+                            out.quad(x0, n - SINK, z0, x0, h, z0, x1, h, z0, x1, n - SINK, z0, argb(rgb, 0.8f));
+                            quads++;
+                        }
+                        n = height(store, gx, gz + 1);
+                        if (n != null && n - SINK < h) {
+                            out.quad(x0, n - SINK, z1, x1, n - SINK, z1, x1, h, z1, x0, h, z1, argb(rgb, 0.8f));
+                            quads++;
+                        }
+                        // запад (-x) и восток (+x)
+                        n = height(store, gx - 1, gz);
+                        if (n != null && n - SINK < h) {
+                            out.quad(x0, n - SINK, z0, x0, n - SINK, z1, x0, h, z1, x0, h, z0, argb(rgb, 0.6f));
+                            quads++;
+                        }
+                        n = height(store, gx + 1, gz);
+                        if (n != null && n - SINK < h) {
+                            out.quad(x1, n - SINK, z0, x1, h, z0, x1, h, z1, x1, n - SINK, z1, argb(rgb, 0.6f));
+                            quads++;
+                        }
+                    }
+                }
+            }
+        }
+        return quads;
+    }
+
+    private static Integer height(LodStore store, int gx, int gz) {
+        int g = LodStore.GRID;
+        LodStore.Cell c = store.get(Math.floorDiv(gx, g), Math.floorDiv(gz, g));
+        if (c == null) {
+            return null;
+        }
+        return (int) c.height[Math.floorMod(gz, g) * g + Math.floorMod(gx, g)];
+    }
+
+    static int argb(int rgb, float shade) {
+        int r = Math.min(255, (int) (((rgb >> 16) & 0xFF) * shade));
+        int gr = Math.min(255, (int) (((rgb >> 8) & 0xFF) * shade));
+        int b = Math.min(255, (int) ((rgb & 0xFF) * shade));
+        return 0xFF000000 | (r << 16) | (gr << 8) | b;
+    }
+}

@@ -1,0 +1,47 @@
+package dev.corelix.core;
+
+/** Проверка таблицы процентов и построения сетки LOD. */
+public final class LodTest {
+    static int fails;
+
+    static void check(boolean ok, String what) {
+        System.out.println((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) {
+            fails++;
+        }
+    }
+
+    static LodStore.Cell flat(int h) {
+        LodStore.Cell c = new LodStore.Cell();
+        java.util.Arrays.fill(c.height, (short) h);
+        java.util.Arrays.fill(c.rgb, 0x00FF00);
+        return c;
+    }
+
+    public static void main(String[] a) {
+        check(LodSettings.lodChunks(90) == 30 && LodSettings.realDistance(90) == 2, "90% = 30 of 32 (2 real)");
+        check(LodSettings.realDistance(10) == 29 && LodSettings.realDistance(25) == 24, "10% and 25%");
+        check(LodSettings.realDistance(50) == 16 && LodSettings.realDistance(75) == 8, "50% and 75%");
+        check(LodSettings.realDistance(0) == 32, "off = full distance");
+        check(LodSettings.parse("off") == 0 && LodSettings.parse("50") == 50 && LodSettings.parse("abc") == 0, "parse");
+
+        LodStore s = new LodStore();
+        s.put(0, 0, flat(70));
+        int[] n = new int[1];
+        int q = LodMesher.build(s, 0, 0, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
+        check(q == 16 && n[0] == 16, "flat chunk = 16 top quads, no walls (" + q + ")");
+
+        s.put(1, 0, flat(60));
+        n[0] = 0;
+        q = LodMesher.build(s, 0, 0, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
+        // 32 верхних + 4 стены на стыке (высокий чанк 0 над низким чанком 1)
+        check(q == 36 && n[0] == 36, "step creates 4 wall quads (" + q + ")");
+        check(s.version(LodStore.regionOf(0, 0)) == 2, "region version grows");
+        check(LodStore.keyX(LodStore.key(-3, 7)) == -3 && LodStore.keyZ(LodStore.key(-3, 7)) == 7, "key round trip");
+        check(LodMesher.argb(0xFF8000, 0.5f) == 0xFF7F4000, "shading");
+        if (fails > 0) {
+            System.exit(1);
+        }
+        System.out.println("lod tests passed");
+    }
+}
