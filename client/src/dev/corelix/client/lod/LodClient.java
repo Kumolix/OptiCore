@@ -47,6 +47,19 @@ public final class LodClient {
                 && state.getFluidState().isEmpty();
     }
 
+    /** Настоящий цвет блока: оттенок биома (трава, листва) если он есть, иначе цвет карты. */
+    private static int tint(LevelChunk chunk, BlockState state, BlockPos pos, int fallback) {
+        if (chunk.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel cl) {
+            int c = Minecraft.getInstance().getBlockColors().getColor(state, cl, pos, 0);
+            if (c != -1) {
+                // у текстуры травы серая основа: тон берём из LodColors.tone
+                return c & 0xFFFFFF;
+            }
+        }
+        MapColor mc = state.getMapColor(chunk, pos);
+        return mc == MapColor.NONE ? fallback : mc.col;
+    }
+
     /** Запоминает поверхность только что загруженного чанка (точные данные, лучше сэмплера сервера). */
     public static void capture(LevelChunk chunk) {
         if (LodSettings.percent() == 0 || chunk.getLevel().dimension() != Level.OVERWORLD) {
@@ -67,7 +80,11 @@ public final class LodClient {
                 BlockState state = chunk.getBlockState(pos);
                 // спускаемся сквозь кроны, стволы и траву до настоящей земли, иначе LOD повиснет в воздухе над деревьями
                 int guard = 0;
+                int canopy = -1;
                 while (y > minY && guard++ < 48 && isCover(state)) {
+                    if (canopy < 0 && state.is(BlockTags.LEAVES)) {
+                        canopy = tint(chunk, state, pos, 0x3E7A2A);
+                    }
                     y--;
                     pos.setY(y);
                     state = chunk.getBlockState(pos);
@@ -77,9 +94,13 @@ public final class LodClient {
                 if (state.getFluidState().is(FluidTags.WATER)) {
                     rgb = LodColors.WATER;
                 } else {
-                    MapColor mc = state.getMapColor(chunk, pos);
-                    rgb = LodColors.tone(mc == MapColor.NONE ? 0x7FB238 : mc.col);
+                    int base = tint(chunk, state, pos, 0x7FB238);
+                    rgb = LodColors.tone(base);
+                    if (canopy >= 0) {
+                        rgb = LodColors.canopy(canopy); // сверху настоящая крона, как в мире
+                    }
                 }
+                rgb = LodColors.jitter(rgb, cp.getMinBlockX() + lx, cp.getMinBlockZ() + lz);
                 cell.height[j * g + i] = (short) h;
                 cell.rgb[j * g + i] = rgb;
             }

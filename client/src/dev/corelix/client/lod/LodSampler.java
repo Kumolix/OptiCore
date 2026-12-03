@@ -173,6 +173,11 @@ public final class LodSampler {
         if (top > 95 && holder.is(BiomeTags.IS_MOUNTAIN)) {
             return LodColors.tone(0x8A8A8A);
         }
-        return LodColors.tone(biome.getGrassColor(x, z) & 0xFFFFFF);
+        int forest = holder.is(BiomeTags.IS_FOREST) || holder.is(BiomeTags.IS_TAIGA) ? 70
+                : holder.is(BiomeTags.IS_JUNGLE) ? 90 : 0;
+        if (forest > 0 && LodColors.treeAt(x, z, forest)) {
+            return LodColors.jitter(LodColors.canopy(biome.getFoliageColor()), x, z);
+        }
+        return LodColors.jitter(LodColors.tone(biome.getGrassColor(x, z) & 0xFFFFFF), x, z);
     }
 }
