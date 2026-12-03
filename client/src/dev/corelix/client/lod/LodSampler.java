@@ -103,30 +103,51 @@ public final class LodSampler {
         int g = LodStore.GRID;
         int sea = gen.getSeaLevel();
         int step = coarse ? 2 : 1;
+        int[] top = new int[g * g];
+        boolean[] wat = new boolean[g * g];
+        Holder<?>[] bio = new Holder<?>[g * g];
         for (int j = 0; j < g; j += step) {
             for (int i = 0; i < g; i += step) {
                 int x = cx * 16 + i * 4 + (coarse ? 4 : 2);
                 int z = cz * 16 + j * 4 + (coarse ? 4 : 2);
-                int top = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
+                int t = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
                 boolean water = false;
-                if (top <= sea + 1) {
+                if (t <= sea + 1) {
                     int floor = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
-                    water = floor < top;
+                    water = floor < t;
                 }
-                Holder<Biome> biome = gen.getBiomeSource().getNoiseBiome(x >> 2, top >> 2, z >> 2, random.sampler());
-                int rgb = color(biome, top, water, x, z);
+                Holder<Biome> biome = gen.getBiomeSource().getNoiseBiome(x >> 2, t >> 2, z >> 2, random.sampler());
                 for (int dj = 0; dj < step; dj++) {
                     for (int di = 0; di < step; di++) {
-                        cell.height[(j + dj) * g + i + di] = (short) top;
-                        cell.rgb[(j + dj) * g + i + di] = rgb;
+                        int k = (j + dj) * g + i + di;
+                        top[k] = t;
+                        wat[k] = water;
+                        bio[k] = biome;
                     }
                 }
+            }
+        }
+        for (int j = 0; j < g; j++) {
+            for (int i = 0; i < g; i++) {
+                int k = j * g + i;
+                // крутизна: максимальный перепад до соседних точек внутри чанка (на шаг выборки)
+                int slope = 0;
+                if (i > 0) slope = Math.max(slope, Math.abs(top[k] - top[k - 1]));
+                if (i < g - 1) slope = Math.max(slope, Math.abs(top[k] - top[k + 1]));
+                if (j > 0) slope = Math.max(slope, Math.abs(top[k] - top[k - g]));
+                if (j < g - 1) slope = Math.max(slope, Math.abs(top[k] - top[k + g]));
+                @SuppressWarnings("unchecked")
+                Holder<Biome> b = (Holder<Biome>) bio[k];
+                int x = cx * 16 + i * 4 + 2;
+                int z = cz * 16 + j * 4 + 2;
+                cell.height[k] = (short) top[k];
+                cell.rgb[k] = color(b, top[k], wat[k], x, z, slope / (coarse ? 2 : 1));
             }
         }
         return cell;
     }
 
-    private static int color(Holder<Biome> holder, int top, boolean water, int x, int z) {
+    private static int color(Holder<Biome> holder, int top, boolean water, int x, int z, int slope) {
         Biome biome = holder.value();
         if (water) {
             return LodColors.WATER;
@@ -138,6 +159,14 @@ public final class LodSampler {
             return LodColors.tone(0xB5651D);
         }
         float temp = biome.getBaseTemperature();
+        boolean snowy = temp < 0.1f || (top > 120 && temp < 0.3f);
+        if (!snowy && slope >= 4) {
+            // крутой склон: в настоящем мире там голый камень или земля, а не трава
+            return LodColors.tone(top > 90 ? 0x7C7C7C : 0x6E5238);
+        }
+        if (!snowy && slope >= 3) {
+            return LodColors.tone(0x6E5238);
+        }
         if (temp < 0.1f || (top > 120 && temp < 0.3f)) {
             return LodColors.tone(0xF0F4F4);
         }
