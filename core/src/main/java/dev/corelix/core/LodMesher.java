@@ -9,6 +9,9 @@ public final class LodMesher {
     /** В полосе у границы настоящих чанков LOD опускается глубже: выбросы между точками выборки не торчат из рельефа на стыке. */
     private static final float SEAM_SINK = 6.0f;
     private static final int SEAM_WIDTH = 3;
+    /** С этого расстояния (в чанках) клетки склеиваются по 2x2, с FAR2 до одной на чанк: дальний LOD не раздувает буферы. */
+    private static final int FAR1 = 40;
+    private static final int FAR2 = 72;
     /** Если сосед ещё не загружен, стенка идёт вниз на столько блоков, чтобы край не висел в воздухе тонкой лентой. */
     private static final float SKIRT = 24.0f;
 
@@ -41,24 +44,26 @@ public final class LodMesher {
                 if (exclude >= 0 && Math.max(Math.abs(cx - camX), Math.abs(cz - camZ)) <= exclude) {
                     continue;
                 }
-                for (int j = 0; j < g; j++) {
-                    for (int i = 0; i < g; i++) {
-                        int idx = j * g + i;
-                        float h = cell.height[idx] - sink(cx, cz, camX, camZ, exclude);
-                        int rgb = cell.rgb[idx];
-                        float x0 = lx * 16 + i * 4;
-                        float z0 = lz * 16 + j * 4;
-                        float x1 = x0 + 4;
-                        float z1 = z0 + 4;
-                        out.quad(x0, h, z0, x0, h, z1, x1, h, z1, x1, h, z0, argb(rgb, 1.0f));
-                        quads++;
+                int d = Math.max(Math.abs(cx - camX), Math.abs(cz - camZ));
+                int s = d >= FAR2 ? 4 : d >= FAR1 ? 2 : 1;
+                float sk = sink(cx, cz, camX, camZ, exclude);
+                for (int j = 0; j < g; j += s) {
+                    for (int i = 0; i < g; i += s) {
                         int gx = cx * g + i;
                         int gz = cz * g + j;
+                        float h = group(store, gx, gz, s, false) - sk;
+                        int rgb = group(store, gx, gz, s, true);
+                        float x0 = lx * 16 + i * 4;
+                        float z0 = lz * 16 + j * 4;
+                        float x1 = x0 + 4 * s;
+                        float z1 = z0 + 4 * s;
+                        out.quad(x0, h, z0, x0, h, z1, x1, h, z1, x1, h, z0, argb(rgb, 1.0f));
+                        quads++;
                         // север (-z), юг (+z), запад (-x), восток (+x)
-                        quads += wall(store, out, camX, camZ, exclude, gx, gz - 1, h, x0, z0, x1, z0, true, rgb, 0.8f);
-                        quads += wall(store, out, camX, camZ, exclude, gx, gz + 1, h, x0, z1, x1, z1, false, rgb, 0.8f);
-                        quads += wall(store, out, camX, camZ, exclude, gx - 1, gz, h, x0, z0, x0, z1, false, rgb, 0.6f);
-                        quads += wall(store, out, camX, camZ, exclude, gx + 1, gz, h, x1, z0, x1, z1, true, rgb, 0.6f);
+                        quads += wall(store, out, camX, camZ, exclude, s, gx, gz - s, h, x0, z0, x1, z0, true, rgb, 0.8f);
+                        quads += wall(store, out, camX, camZ, exclude, s, gx, gz + s, h, x0, z1, x1, z1, false, rgb, 0.8f);
+                        quads += wall(store, out, camX, camZ, exclude, s, gx - s, gz, h, x0, z0, x0, z1, false, rgb, 0.6f);
+                        quads += wall(store, out, camX, camZ, exclude, s, gx + s, gz, h, x1, z0, x1, z1, true, rgb, 0.6f);
                     }
                 }
             }
@@ -67,9 +72,9 @@ public final class LodMesher {
     }
 
     /** Вертикальная стенка вдоль ребра (ax,az)-(bx,bz) до высоты соседа (или вниз на SKIRT, если соседа нет). */
-    private static int wall(LodStore store, QuadSink out, int camX, int camZ, int exclude, int ngx, int ngz, float h,
+    private static int wall(LodStore store, QuadSink out, int camX, int camZ, int exclude, int s, int ngx, int ngz, float h,
             float ax, float az, float bx, float bz, boolean flip, int rgb, float shade) {
-        Integer n = height(store, ngx, ngz);
+        Integer n = n(store, ngx, ngz, s);
         float low = n == null ? h - SKIRT
                 : n - sink(Math.floorDiv(ngx, LodStore.GRID), Math.floorDiv(ngz, LodStore.GRID), camX, camZ, exclude);
         if (low >= h) {
@@ -91,13 +96,38 @@ public final class LodMesher {
         return SINK;
     }
 
-    private static Integer height(LodStore store, int gx, int gz) {
+    private static Integer n(LodStore store, int gx, int gz, int s) {
+        LodStore.Cell c = store.get(Math.floorDiv(gx, LodStore.GRID), Math.floorDiv(gz, LodStore.GRID));
+        return c == null ? null : group(store, gx, gz, s, false);
+    }
+
+    /** Среднее (высота или цвет) по группе s x s клеток, в которую попадает клетка (gx, gz); все клетки группы лежат в одном чанке. */
+    private static int group(LodStore store, int gx, int gz, int s, boolean color) {
         int g = LodStore.GRID;
         LodStore.Cell c = store.get(Math.floorDiv(gx, g), Math.floorDiv(gz, g));
-        if (c == null) {
-            return null;
+        int ox = Math.floorMod(gx, g) / s * s;
+        int oz = Math.floorMod(gz, g) / s * s;
+        if (s == 1) {
+            int k = oz * g + ox;
+            return color ? c.rgb[k] : c.height[k];
         }
-        return (int) c.height[Math.floorMod(gz, g) * g + Math.floorMod(gx, g)];
+        long sum = 0;
+        long r = 0, gr = 0, b = 0;
+        for (int j = 0; j < s; j++) {
+            for (int i = 0; i < s; i++) {
+                int k = (oz + j) * g + ox + i;
+                sum += c.height[k];
+                int rgb = c.rgb[k];
+                r += (rgb >> 16) & 0xFF;
+                gr += (rgb >> 8) & 0xFF;
+                b += rgb & 0xFF;
+            }
+        }
+        int n = s * s;
+        if (!color) {
+            return (int) Math.round(sum / (double) n);
+        }
+        return ((int) (r / n) << 16) | ((int) (gr / n) << 8) | (int) (b / n);
     }
 
     static int argb(int rgb, float shade) {

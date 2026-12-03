@@ -44,6 +44,8 @@ public final class CoreConfig {
             culling.entities=true
             # lod.percent: какая доля дальности (32 чанка) рисуется упрощённо (LOD): off, 10, 25, 50, 75, 90 (90 = 30 из 32)
             lod.percent=off
+            # lod.total: полная дальность в чанках (настоящие + LOD): 32, 48, 64, 96, 120
+            lod.total=32
             """;
 
     private final Properties props;
@@ -93,7 +95,7 @@ public final class CoreConfig {
         }
         ChunkUnload.configure(chunkUnloadDelaySeconds(), chunkUnloadBudget());
         EntityCulling.configure(cullingEntities());
-        LodSettings.configure(lodPercent());
+        LodSettings.configure(lodPercent(), lodTotal());
     }
 
     public static CoreConfig load(ModContext ctx) {
@@ -176,6 +178,10 @@ public final class CoreConfig {
         } catch (NumberFormatException e) {
             return 2;
         }
+    }
+
+    public String lodTotal() {
+        return props.getProperty("lod.total", "32").trim();
     }
 
     public String lodPercent() {

@@ -51,8 +51,11 @@ public final class SettingsScreen extends Screen {
                     "Does not draw entities hidden behind solid blocks. Takes effect immediately.");
             addCycle(cfg, 1, top + 48, "lod.percent", "off", dev.corelix.core.LodSettings.VALUES,
                     v -> "LOD: " + (v.equals("off") ? "OFF" : v + "% (" + dev.corelix.core.LodSettings.lodChunks(
-                            dev.corelix.core.LodSettings.parse(v)) + "/" + dev.corelix.core.LodSettings.TOTAL + ")"),
+                            dev.corelix.core.LodSettings.parse(v)) + "/" + dev.corelix.core.LodSettings.total() + ")"),
                     "Distant terrain in a simplified form. The percent is the share of 32 chunks drawn as LOD, the rest are real chunks. Overworld only. Rejoin the world after changing.");
+            addCycle(cfg, 0, top + 96, "lod.total", "32", dev.corelix.core.LodSettings.TOTALS,
+                    v -> "Total distance: " + v,
+                    "Full view distance in chunks (real + LOD), up to 120. Needs LOD enabled. Farther chunks are drawn more coarsely. Rejoin the world after changing.");
         }
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
                 .bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());

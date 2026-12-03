@@ -91,6 +91,10 @@ public final class LodRenderer {
                 if (fullyReal(rx, rz, camChunkX, camChunkZ, real)) {
                     continue;
                 }
+                if (culled(modelView, projection, rx * REGION_BLOCKS + REGION_BLOCKS / 2 - camX, 70 - camY,
+                        rz * REGION_BLOCKS + REGION_BLOCKS / 2 - camZ)) {
+                    continue;
+                }
                 Matrix4f m = new Matrix4f(modelView).translate(
                         (float) (rx * REGION_BLOCKS - camX), (float) -camY, (float) (rz * REGION_BLOCKS - camZ));
                 r.buffer.bind();
@@ -100,6 +104,22 @@ public final class LodRenderer {
         }
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         RenderSystem.enableCull();
+    }
+
+    /** Грубое отсечение региона по пирамиде видимости: сфера радиуса 150 блоков вокруг центра региона. */
+    private static boolean culled(Matrix4f modelView, Matrix4f projection, double dx, double dy, double dz) {
+        final double radius = 150.0;
+        double vx = modelView.m00() * dx + modelView.m10() * dy + modelView.m20() * dz;
+        double vy = modelView.m01() * dx + modelView.m11() * dy + modelView.m21() * dz;
+        double vz = modelView.m02() * dx + modelView.m12() * dy + modelView.m22() * dz;
+        double depth = -vz;
+        if (depth < -radius) {
+            return true;
+        }
+        double tx = 1.0 / projection.m00();
+        double ty = 1.0 / projection.m11();
+        double w = Math.max(depth, 0.0);
+        return Math.abs(vx) > w * tx + radius * 1.5 || Math.abs(vy) > w * ty + radius * 1.5;
     }
 
     /** Есть ли в регионе чанки у границы зоны исключения (только они меняются при движении камеры). */

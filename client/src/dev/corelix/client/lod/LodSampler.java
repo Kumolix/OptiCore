@@ -29,6 +29,8 @@ public final class LodSampler {
     private static final long BUDGET_SPARE_NANOS = 8_000_000L;
     /** Дальше этого расстояния (в чанках) берём 2x2 точки вместо 4x4 и дублируем: горы появляются в ~3 раза быстрее. */
     private static final int COARSE_FROM = 12;
+    /** Дальше этого расстояния одна выборка на весь чанк (клетки в мешере всё равно склеиваются). */
+    private static final int COARSEST_FROM = 40;
 
     private static List<long[]> queue = new ArrayList<>();
     private static int index;
@@ -74,7 +76,7 @@ public final class LodSampler {
             int cz = (int) c[1];
             if (!store.has(cx, cz)) {
                 int d = Math.max(Math.abs(cx - baseX), Math.abs(cz - baseZ));
-                store.put(cx, cz, sample(level, gen, random, cx, cz, d >= COARSE_FROM));
+                store.put(cx, cz, sample(level, gen, random, cx, cz, d >= COARSEST_FROM ? 4 : d >= COARSE_FROM ? 2 : 1));
             }
         }
     }
@@ -85,7 +87,7 @@ public final class LodSampler {
         baseReal = real;
         index = 0;
         queue = new ArrayList<>();
-        int total = LodSettings.TOTAL;
+        int total = LodSettings.total();
         int from = Math.max(0, real - 2);
         for (int dz = -total; dz <= total; dz++) {
             for (int dx = -total; dx <= total; dx++) {
@@ -98,18 +100,17 @@ public final class LodSampler {
         queue.sort((a, b) -> Long.compare(a[2], b[2]));
     }
 
-    private static LodStore.Cell sample(ServerLevel level, ChunkGenerator gen, RandomState random, int cx, int cz, boolean coarse) {
+    private static LodStore.Cell sample(ServerLevel level, ChunkGenerator gen, RandomState random, int cx, int cz, int step) {
         LodStore.Cell cell = new LodStore.Cell();
         int g = LodStore.GRID;
         int sea = gen.getSeaLevel();
-        int step = coarse ? 2 : 1;
         int[] top = new int[g * g];
         boolean[] wat = new boolean[g * g];
         Holder<?>[] bio = new Holder<?>[g * g];
         for (int j = 0; j < g; j += step) {
             for (int i = 0; i < g; i += step) {
-                int x = cx * 16 + i * 4 + (coarse ? 4 : 2);
-                int z = cz * 16 + j * 4 + (coarse ? 4 : 2);
+                int x = cx * 16 + i * 4 + step * 2;
+                int z = cz * 16 + j * 4 + step * 2;
                 int t = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
                 boolean water = false;
                 if (t <= sea + 1) {
@@ -132,16 +133,16 @@ public final class LodSampler {
                 int k = j * g + i;
                 // крутизна: максимальный перепад до соседних точек внутри чанка (на шаг выборки)
                 int slope = 0;
-                if (i > 0) slope = Math.max(slope, Math.abs(top[k] - top[k - 1]));
-                if (i < g - 1) slope = Math.max(slope, Math.abs(top[k] - top[k + 1]));
-                if (j > 0) slope = Math.max(slope, Math.abs(top[k] - top[k - g]));
-                if (j < g - 1) slope = Math.max(slope, Math.abs(top[k] - top[k + g]));
+                if (i >= step) slope = Math.max(slope, Math.abs(top[k] - top[k - step]));
+                if (i < g - step) slope = Math.max(slope, Math.abs(top[k] - top[k + step]));
+                if (j >= step) slope = Math.max(slope, Math.abs(top[k] - top[k - g * step]));
+                if (j < g - step) slope = Math.max(slope, Math.abs(top[k] - top[k + g * step]));
                 @SuppressWarnings("unchecked")
                 Holder<Biome> b = (Holder<Biome>) bio[k];
                 int x = cx * 16 + i * 4 + 2;
                 int z = cz * 16 + j * 4 + 2;
                 cell.height[k] = (short) top[k];
-                cell.rgb[k] = color(b, top[k], wat[k], x, z, slope / (coarse ? 2 : 1));
+                cell.rgb[k] = color(b, top[k], wat[k], x, z, slope / step);
             }
         }
         return cell;

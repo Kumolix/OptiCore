@@ -36,7 +36,7 @@ public final class LodClient {
 
     /** Дальность для тумана и дальней плоскости: настоящие чанки плюс LOD. */
     public static int far(int vanilla) {
-        return active() ? Math.max(vanilla, LodSettings.TOTAL) : vanilla;
+        return active() ? Math.max(vanilla, LodSettings.total()) : vanilla;
     }
 
     /** Листва, брёвна и растения: не земля. */

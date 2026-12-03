@@ -28,12 +28,12 @@ public final class LodTest {
         LodStore s = new LodStore();
         s.put(0, 0, flat(70));
         int[] n = new int[1];
-        int q = LodMesher.build(s, 0, 0, 100, 100, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
+        int q = LodMesher.build(s, 0, 0, 0, 0, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
         check(q == 16 + 16, "lone chunk = 16 top quads + 16 edge skirts (" + q + ")");
 
         s.put(1, 0, flat(60));
         n[0] = 0;
-        q = LodMesher.build(s, 0, 0, 100, 100, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
+        q = LodMesher.build(s, 0, 0, 0, 0, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
         // 32 верхних + 4 стены на стыке + стенки по внешним краям двух чанков (по 12 ребёр на чанк... )
         int skirts = (8 + 8 + 4 + 4) /* внешние рёбра пары 2x1 чанков: 8+8 сверху/снизу, 4+4 по бокам */;
         check(q == 32 + 4 + skirts, "step creates 4 wall quads plus outer skirts (" + q + ")");
@@ -46,6 +46,16 @@ public final class LodTest {
         check(LodColors.tone(0xFFFFFF) > 0xE0E0E0, "snow stays bright");
         check(LodStore.keyX(LodStore.key(-3, 7)) == -3 && LodStore.keyZ(LodStore.key(-3, 7)) == 7, "key round trip");
         check(LodMesher.argb(0xFF8000, 0.5f) == 0xFF7F4000, "shading");
+        // далеко от камеры: одна клетка на чанк (1 верх + 4 юбки), на среднем расстоянии 2x2
+        LodStore far = new LodStore();
+        LodStore.Cell fc = new LodStore.Cell();
+        java.util.Arrays.fill(fc.height, (short) 64);
+        far.put(0, 0, fc);
+        int[] fn = {0};
+        int fq = LodMesher.build(far, 0, 0, 100, 100, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> fn[0]++);
+        check(fq == 5, "far chunk collapses to one cell (" + fq + ")");
+        fq = LodMesher.build(far, 0, 0, 50, 0, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> fn[0]++);
+        check(fq == 4 + 8, "mid chunk merges 2x2 (" + fq + ")");
         if (fails > 0) {
             System.exit(1);
         }
