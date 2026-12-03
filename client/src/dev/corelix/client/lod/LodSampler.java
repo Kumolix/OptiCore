@@ -1,5 +1,6 @@
 package dev.corelix.client.lod;
 
+import dev.corelix.core.LodColors;
 import dev.corelix.core.LodSettings;
 import dev.corelix.core.LodStore;
 import net.minecraft.core.Holder;
@@ -111,22 +112,21 @@ public final class LodSampler {
     private static int color(Holder<Biome> holder, int top, boolean water, int x, int z) {
         Biome biome = holder.value();
         if (water) {
-            int c = biome.getWaterColor();
-            return (((c >> 16 & 0xFF) * 3 / 4) << 16) | (((c >> 8 & 0xFF) * 3 / 4) << 8) | ((c & 0xFF) * 3 / 4);
+            return LodColors.WATER;
         }
         if (holder.is(BiomeTags.IS_BEACH) || holder.is(Biomes.DESERT)) {
-            return 0xE0D6A0;
+            return LodColors.tone(0xE0D6A0) + 0x101010;
         }
         if (holder.is(BiomeTags.IS_BADLANDS)) {
-            return 0xB5651D;
+            return LodColors.tone(0xB5651D);
         }
         float temp = biome.getBaseTemperature();
         if (temp < 0.1f || (top > 120 && temp < 0.3f)) {
-            return 0xF0F4F4;
+            return LodColors.tone(0xF0F4F4);
         }
         if (top > 95 && holder.is(BiomeTags.IS_MOUNTAIN)) {
-            return 0x8A8A8A;
+            return LodColors.tone(0x8A8A8A);
         }
-        return biome.getGrassColor(x, z) & 0xFFFFFF;
+        return LodColors.tone(biome.getGrassColor(x, z) & 0xFFFFFF);
     }
 }

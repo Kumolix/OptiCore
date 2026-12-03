@@ -1,9 +1,12 @@
 package dev.corelix.client.lod;
 
+import dev.corelix.core.LodColors;
 import dev.corelix.core.LodSettings;
 import dev.corelix.core.LodStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,6 +39,14 @@ public final class LodClient {
         return active() ? Math.max(vanilla, LodSettings.TOTAL) : vanilla;
     }
 
+    /** Листва, брёвна и растения: не земля. */
+    private static boolean isCover(BlockState state) {
+        return state.isAir() || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
+                || state.is(BlockTags.REPLACEABLE_BY_TREES) || state.is(BlockTags.FLOWERS)
+                || state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()
+                && state.getFluidState().isEmpty();
+    }
+
     /** Запоминает поверхность только что загруженного чанка (точные данные, лучше сэмплера сервера). */
     public static void capture(LevelChunk chunk) {
         if (LodSettings.percent() == 0 || chunk.getLevel().dimension() != Level.OVERWORLD) {
@@ -51,10 +62,24 @@ public final class LodClient {
                 int lz = j * 4 + 1;
                 int h = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz);
                 int y = h - 1;
+                int minY = chunk.getMinY();
                 pos.set(cp.getMinBlockX() + lx, y, cp.getMinBlockZ() + lz);
                 BlockState state = chunk.getBlockState(pos);
-                MapColor mc = state.getMapColor(chunk, pos);
-                int rgb = mc == MapColor.NONE ? 0x7FB238 : mc.col;
+                // спускаемся сквозь кроны, стволы и траву до настоящей земли, иначе LOD повиснет в воздухе над деревьями
+                int guard = 0;
+                while (y > minY && guard++ < 48 && isCover(state)) {
+                    y--;
+                    pos.setY(y);
+                    state = chunk.getBlockState(pos);
+                }
+                h = y + 1;
+                int rgb;
+                if (state.getFluidState().is(FluidTags.WATER)) {
+                    rgb = LodColors.WATER;
+                } else {
+                    MapColor mc = state.getMapColor(chunk, pos);
+                    rgb = LodColors.tone(mc == MapColor.NONE ? 0x7FB238 : mc.col);
+                }
                 cell.height[j * g + i] = (short) h;
                 cell.rgb[j * g + i] = rgb;
             }

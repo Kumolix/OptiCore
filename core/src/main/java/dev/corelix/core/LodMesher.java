@@ -17,9 +17,12 @@ public final class LodMesher {
     /**
      * Координаты x и z отсчитываются от начала региона (rx*128, rz*128), y абсолютная.
      *
+     * @param camX      чанк камеры
+     * @param camZ      чанк камеры
+     * @param exclude   чанки не дальше этого расстояния (по максимуму модулей) от камеры пропускаются, там настоящие чанки; меньше 0 значит ничего не пропускать
      * @return число построенных четырёхугольников
      */
-    public static int build(LodStore store, int regionX, int regionZ, QuadSink out) {
+    public static int build(LodStore store, int regionX, int regionZ, int camX, int camZ, int exclude, QuadSink out) {
         int quads = 0;
         int g = LodStore.GRID;
         for (int lz = 0; lz < REGION; lz++) {
@@ -28,6 +31,9 @@ public final class LodMesher {
                 int cz = regionZ * REGION + lz;
                 LodStore.Cell cell = store.get(cx, cz);
                 if (cell == null) {
+                    continue;
+                }
+                if (exclude >= 0 && Math.max(Math.abs(cx - camX), Math.abs(cz - camZ)) <= exclude) {
                     continue;
                 }
                 for (int j = 0; j < g; j++) {

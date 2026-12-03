@@ -28,15 +28,21 @@ public final class LodTest {
         LodStore s = new LodStore();
         s.put(0, 0, flat(70));
         int[] n = new int[1];
-        int q = LodMesher.build(s, 0, 0, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
+        int q = LodMesher.build(s, 0, 0, 100, 100, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
         check(q == 16 && n[0] == 16, "flat chunk = 16 top quads, no walls (" + q + ")");
 
         s.put(1, 0, flat(60));
         n[0] = 0;
-        q = LodMesher.build(s, 0, 0, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
+        q = LodMesher.build(s, 0, 0, 100, 100, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
         // 32 верхних + 4 стены на стыке (высокий чанк 0 над низким чанком 1)
         check(q == 36 && n[0] == 36, "step creates 4 wall quads (" + q + ")");
         check(s.version(LodStore.regionOf(0, 0)) == 2, "region version grows");
+        n[0] = 0;
+        q = LodMesher.build(s, 0, 0, 0, 0, 0, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> n[0]++);
+        check(q == 16, "chunk under camera is excluded (" + q + ")");
+        int t = LodColors.tone(0x7FB238);
+        check(((t >> 16) & 0xFF) < 0x70 && ((t >> 8) & 0xFF) < 0x80, "grass is toned down (" + Integer.toHexString(t) + ")");
+        check(LodColors.tone(0xFFFFFF) > 0xE0E0E0, "snow stays bright");
         check(LodStore.keyX(LodStore.key(-3, 7)) == -3 && LodStore.keyZ(LodStore.key(-3, 7)) == 7, "key round trip");
         check(LodMesher.argb(0xFF8000, 0.5f) == 0xFF7F4000, "shading");
         if (fails > 0) {
