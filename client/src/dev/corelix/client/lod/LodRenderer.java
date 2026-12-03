@@ -43,12 +43,15 @@ public final class LodRenderer {
             release();
             return;
         }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gameRenderer.getMainCamera().getFluidInCamera() == net.minecraft.world.level.material.FogType.WATER) {
+            return; // под водой далёкая суша без поверхности воды выглядит как парящий остров
+        }
         LodStore store = LodStore.of(LodClient.OVERWORLD);
         if (store != current) {
             release();
             current = store;
         }
-        Minecraft mc = Minecraft.getInstance();
         int camChunkX = Math.floorDiv((int) Math.floor(camX), 16);
         int camChunkZ = Math.floorDiv((int) Math.floor(camZ), 16);
         int real = LodClient.real(mc.options.getEffectiveRenderDistance());
