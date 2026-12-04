@@ -23,15 +23,15 @@ import java.util.List;
  * Высота берётся из шума генератора (одна колонка за раз), цвет из биома. Работает короткими порциями на потоке сервера.
  */
 public final class LodSampler {
-    /** Бюджет за тик, если серверу некогда (иначе тик растянется). */
-    private static final long BUDGET_NANOS = 1_000_000L;
-    /** Бюджет, пока тик укладывается в 50 мс и у сервера есть запас. */
-    private static final long BUDGET_SPARE_NANOS = 8_000_000L;
     /** Дальше этого расстояния (в чанках) берём 2x2 точки вместо 4x4 и дублируем: горы появляются в ~3 раза быстрее. */
     private static final int COARSE_FROM = 12;
     /** Дальше этого расстояния одна выборка на весь чанк (клетки в мешере всё равно склеиваются). */
     private static final int COARSEST_FROM = 40;
 
+    private record Target(MinecraftServer server, ServerLevel level, int px, int pz, int real) {}
+
+    private static volatile Target target;
+    private static Thread worker;
     private static List<long[]> queue = new ArrayList<>();
     private static int index;
     private static int baseX = Integer.MIN_VALUE;
@@ -40,8 +40,10 @@ public final class LodSampler {
 
     private LodSampler() {}
 
+    /** Тик сервера: только сообщает рабочему потоку, где игрок. Сама выборка идёт в отдельном потоке и тик не тормозит. */
     public static void tick(MinecraftServer server, java.util.function.BooleanSupplier hasTimeLeft) {
         if (!LodClient.active()) {
+            target = null;
             return;
         }
         ServerLevel level = server.overworld();
@@ -56,27 +58,62 @@ public final class LodSampler {
             return;
         }
         ChunkPos pc = player.chunkPosition();
-        int real = LodSettings.realDistance();
-        if (baseReal != real || Math.abs(pc.x - baseX) >= 3 || Math.abs(pc.z - baseZ) >= 3) {
-            rebuildQueue(pc.x, pc.z, real);
+        target = new Target(server, level, pc.x, pc.z, LodSettings.realDistance());
+        if (worker == null || !worker.isAlive()) {
+            Thread t = new Thread(LodSampler::run, "Corelix-LOD-sampler");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            worker = t;
+            t.start();
         }
-        LodStore store = LodStore.of(LodClient.OVERWORLD);
-        ChunkGenerator gen = level.getChunkSource().getGenerator();
-        RandomState random = level.getChunkSource().randomState();
-        long start = System.nanoTime();
-        long deadline = start + BUDGET_NANOS;
-        long spare = start + BUDGET_SPARE_NANOS;
-        while (index < queue.size()) {
-            long now = System.nanoTime();
-            if (now >= deadline && (now >= spare || !hasTimeLeft.getAsBoolean())) {
-                break;
-            }
-            long[] c = queue.get(index++);
-            int cx = (int) c[0];
-            int cz = (int) c[1];
-            if (!store.has(cx, cz)) {
-                int d = Math.max(Math.abs(cx - baseX), Math.abs(cz - baseZ));
-                store.put(cx, cz, sample(level, gen, random, cx, cz, step(d)));
+    }
+
+    private static void run() {
+        boolean reported = false;
+        while (true) {
+            Target t = target;
+            try {
+                if (t == null || !t.server().isRunning()) {
+                    target = null;
+                    queue = new ArrayList<>();
+                    baseReal = -1;
+                    Thread.sleep(250);
+                    continue;
+                }
+                if (baseReal != t.real() || Math.abs(t.px() - baseX) >= 3 || Math.abs(t.pz() - baseZ) >= 3) {
+                    rebuildQueue(t.px(), t.pz(), t.real());
+                }
+                if (index >= queue.size()) {
+                    Thread.sleep(100);
+                    continue;
+                }
+                LodStore store = LodStore.of(LodClient.OVERWORLD);
+                ServerLevel level = t.level();
+                ChunkGenerator gen = level.getChunkSource().getGenerator();
+                RandomState random = level.getChunkSource().randomState();
+                for (int n = 0; n < 8 && index < queue.size(); n++) {
+                    long[] c = queue.get(index++);
+                    int cx = (int) c[0];
+                    int cz = (int) c[1];
+                    if (!store.has(cx, cz)) {
+                        int d = Math.max(Math.abs(cx - baseX), Math.abs(cz - baseZ));
+                        store.put(cx, cz, sample(level, gen, random, cx, cz, step(d)));
+                    }
+                }
+                // уступаем ядро игре: LOD не должен отнимать время у основных потоков
+                Thread.sleep(0, 200_000);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Throwable e) {
+                if (!reported) {
+                    reported = true;
+                    System.err.println("[corelix] LOD sampler error: " + e);
+                }
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException ie) {
+                    return;
+                }
             }
         }
     }
@@ -85,19 +122,20 @@ public final class LodSampler {
         baseX = px;
         baseZ = pz;
         baseReal = real;
-        index = 0;
-        queue = new ArrayList<>();
+        List<long[]> q = new ArrayList<>();
         int total = LodSettings.total();
         int from = Math.max(0, real - 2);
         for (int dz = -total; dz <= total; dz++) {
             for (int dx = -total; dx <= total; dx++) {
                 int d = Math.max(Math.abs(dx), Math.abs(dz));
                 if (d >= from) {
-                    queue.add(new long[] {px + dx, pz + dz, (long) dx * dx + (long) dz * dz});
+                    q.add(new long[] {px + dx, pz + dz, (long) dx * dx + (long) dz * dz});
                 }
             }
         }
-        queue.sort((a, b) -> Long.compare(a[2], b[2]));
+        q.sort((x, y) -> Long.compare(x[2], y[2]));
+        queue = q;
+        index = 0;
     }
 
     /** Шаг выборки в клетках: вблизи каждая клетка, дальше реже (целевой размер клетки 4/8/16 блоков). */
@@ -169,24 +207,24 @@ public final class LodSampler {
         }
         float temp = biome.getBaseTemperature();
         boolean snowy = temp < 0.1f || (top > 120 && temp < 0.3f);
-        if (!snowy && slope >= 4) {
-            // крутой склон: в настоящем мире там голый камень или земля, а не трава
-            return LodColors.tone(top > 90 ? 0x7C7C7C : 0x6E5238);
-        }
-        if (!snowy && slope >= 3) {
-            return LodColors.tone(0x6E5238);
-        }
-        if (temp < 0.1f || (top > 120 && temp < 0.3f)) {
+        if (snowy) {
             return LodColors.tone(0xF0F4F4);
         }
+        int base = LodColors.tone(biome.getGrassColor(x, z) & 0xFFFFFF);
+        int forest = holder.is(BiomeTags.IS_FOREST) || holder.is(BiomeTags.IS_TAIGA) ? 60
+                : holder.is(BiomeTags.IS_JUNGLE) ? 80 : 0;
+        if (forest > 0) {
+            // доля кроны: ровная смесь вместо точек, иначе далёкий лес выглядит рассыпанным горохом
+            base = LodColors.mix(base, LodColors.canopy(biome.getFoliageColor()), forest / 100f);
+        }
         if (top > 95 && holder.is(BiomeTags.IS_MOUNTAIN)) {
-            return LodColors.tone(0x8A8A8A);
+            base = LodColors.tone(0x8A8A8A);
         }
-        int forest = holder.is(BiomeTags.IS_FOREST) || holder.is(BiomeTags.IS_TAIGA) ? 70
-                : holder.is(BiomeTags.IS_JUNGLE) ? 90 : 0;
-        if (forest > 0 && LodColors.treeAt(x, z, forest)) {
-            return LodColors.jitter(LodColors.canopy(biome.getFoliageColor()), x, z);
+        // крутизна плавно переводит траву в землю или камень (без резкого порога, иначе пестрит как шахматка)
+        float steep = Math.max(0f, Math.min(1f, (slope - 2) / 3f));
+        if (steep > 0f) {
+            base = LodColors.mix(base, LodColors.tone(top > 90 ? 0x7C7C7C : 0x6E5238), steep * 0.8f);
         }
-        return LodColors.jitter(LodColors.tone(biome.getGrassColor(x, z) & 0xFFFFFF), x, z);
+        return LodColors.jitter(base, x, z);
     }
 }

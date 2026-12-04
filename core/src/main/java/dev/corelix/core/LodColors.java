@@ -26,13 +26,13 @@ public final class LodColors {
         return scale(r, g, b, LAND);
     }
 
-    /** Лёгкая детерминированная пестрота ±7% по координате, чтобы далёкая местность не была плоской заливкой. */
+    /** Лёгкая детерминированная пестрота ±3% по координате, чтобы далёкая местность не была плоской заливкой. */
     public static int jitter(int rgb, int x, int z) {
         int h = x * 73856093 ^ z * 19349663;
         h ^= h >>> 13;
         h *= 0x5bd1e995;
         h ^= h >>> 15;
-        float k = 0.93f + ((h & 0xFF) / 255f) * 0.14f;
+        float k = 0.97f + ((h & 0xFF) / 255f) * 0.06f;
         return scale((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, k);
     }
 
@@ -48,6 +48,15 @@ public final class LodColors {
         h *= 0x45d9f3b;
         h ^= h >>> 16;
         return Math.floorMod(h, 100) < percent;
+    }
+
+    /** Смесь двух цветов: t=0 первый, t=1 второй. */
+    public static int mix(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int r = Math.round(((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
+        int g = Math.round(((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
+        int bl = Math.round((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
+        return (r << 16) | (g << 8) | bl;
     }
 
     private static int scale(int r, int g, int b, float k) {
