@@ -76,7 +76,7 @@ public final class LodSampler {
             int cz = (int) c[1];
             if (!store.has(cx, cz)) {
                 int d = Math.max(Math.abs(cx - baseX), Math.abs(cz - baseZ));
-                store.put(cx, cz, sample(level, gen, random, cx, cz, d >= COARSEST_FROM ? 4 : d >= COARSE_FROM ? 2 : 1));
+                store.put(cx, cz, sample(level, gen, random, cx, cz, step(d)));
             }
         }
     }
@@ -100,17 +100,25 @@ public final class LodSampler {
         queue.sort((a, b) -> Long.compare(a[2], b[2]));
     }
 
+    /** Шаг выборки в клетках: вблизи каждая клетка, дальше реже (целевой размер клетки 4/8/16 блоков). */
+    private static int step(int d) {
+        int c = LodStore.cell();
+        int target = d >= COARSEST_FROM ? 16 : d >= COARSE_FROM ? 8 : c;
+        return Math.max(1, target / c);
+    }
+
     private static LodStore.Cell sample(ServerLevel level, ChunkGenerator gen, RandomState random, int cx, int cz, int step) {
         LodStore.Cell cell = new LodStore.Cell();
         int g = LodStore.GRID;
+        int cb = LodStore.cell();
         int sea = gen.getSeaLevel();
         int[] top = new int[g * g];
         boolean[] wat = new boolean[g * g];
         Holder<?>[] bio = new Holder<?>[g * g];
         for (int j = 0; j < g; j += step) {
             for (int i = 0; i < g; i += step) {
-                int x = cx * 16 + i * 4 + step * 2;
-                int z = cz * 16 + j * 4 + step * 2;
+                int x = cx * 16 + i * cb + step * cb / 2;
+                int z = cz * 16 + j * cb + step * cb / 2;
                 int t = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
                 boolean water = false;
                 if (t <= sea + 1) {
@@ -139,10 +147,10 @@ public final class LodSampler {
                 if (j < g - step) slope = Math.max(slope, Math.abs(top[k] - top[k + g * step]));
                 @SuppressWarnings("unchecked")
                 Holder<Biome> b = (Holder<Biome>) bio[k];
-                int x = cx * 16 + i * 4 + 2;
-                int z = cz * 16 + j * 4 + 2;
+                int x = cx * 16 + i * cb + cb / 2;
+                int z = cz * 16 + j * cb + cb / 2;
                 cell.height[k] = (short) top[k];
-                cell.rgb[k] = color(b, top[k], wat[k], x, z, slope / step);
+                cell.rgb[k] = color(b, top[k], wat[k], x, z, slope * 4 / (step * cb));
             }
         }
         return cell;

@@ -15,6 +15,7 @@
     "GlStateManagerMixin",
     "GuiMixin",
     "IntegratedServerMixin",
+    "MobAiMixin",
     "LodGameRendererMixin",
     "LodLevelRendererMixin",
     "OptionsMixin",

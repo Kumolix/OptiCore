@@ -35,6 +35,8 @@ public final class CorelixCore implements CorelixMod {
         ChunkUnload.configure(config.chunkUnloadDelaySeconds(), config.chunkUnloadBudget());
         EntityCulling.configure(config.cullingEntities());
         LodSettings.configure(config.lodPercent(), config.lodTotal());
+        LodStore.setGrid(config.lodDetail());
+        MobAiThrottle.configure(config.mobAiThrottle());
         if (config.profiler()) {
             Profiler.start(ctx, config.profilerIntervalSeconds());
         }

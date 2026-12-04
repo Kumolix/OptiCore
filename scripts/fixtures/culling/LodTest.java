@@ -56,6 +56,24 @@ public final class LodTest {
         check(fq == 5, "far chunk collapses to one cell (" + fq + ")");
         fq = LodMesher.build(far, 0, 0, 50, 0, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> fn[0]++);
         check(fq == 4 + 8, "mid chunk merges 2x2 (" + fq + ")");
+        // подробный режим: клетка 2x2 блока, 8x8 клеток на чанк
+        LodStore.setGrid("high");
+        LodStore hs = new LodStore();
+        LodStore.Cell hc = new LodStore.Cell();
+        java.util.Arrays.fill(hc.height, (short) 70);
+        hs.put(0, 0, hc);
+        int hq = LodMesher.build(hs, 0, 0, 0, 0, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> fn[0]++);
+        check(hq == 64 + 32, "high detail lone chunk = 64 tops + 32 skirts (" + hq + ")");
+        hq = LodMesher.build(hs, 0, 0, 100, 100, -1, (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, argb) -> fn[0]++);
+        check(hq == 5, "high detail far chunk still one cell (" + hq + ")");
+        LodStore.setGrid("standard");
+        check(MobAiThrottle.interval(2, 16) == 1 && MobAiThrottle.interval(10, 16) == 4 && MobAiThrottle.interval(20, 16) == 16, "mob ai intervals");
+        check(MobAiThrottle.interval(5, 6) == 4 && MobAiThrottle.interval(4, 6) == 1, "mob ai near zone at least 4 chunks");
+        int ticks = 0;
+        for (int tk = 0; tk < 16; tk++) {
+            if (!MobAiThrottle.skip(20, 16, tk, 7)) ticks++;
+        }
+        check(ticks == 1, "far mob thinks once per 16 ticks (" + ticks + ")");
         if (fails > 0) {
             System.exit(1);
         }

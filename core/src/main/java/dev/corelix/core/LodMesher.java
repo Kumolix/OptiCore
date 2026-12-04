@@ -10,6 +10,7 @@ public final class LodMesher {
     private static final float SEAM_SINK = 6.0f;
     private static final int SEAM_WIDTH = 3;
     /** С этого расстояния (в чанках) клетки склеиваются по 2x2, с FAR2 до одной на чанк: дальний LOD не раздувает буферы. */
+    private static final int NEAR = 12;
     private static final int FAR1 = 40;
     private static final int FAR2 = 72;
     /** Если сосед ещё не загружен, стенка идёт вниз на столько блоков, чтобы край не висел в воздухе тонкой лентой. */
@@ -33,6 +34,7 @@ public final class LodMesher {
     public static int build(LodStore store, int regionX, int regionZ, int camX, int camZ, int exclude, QuadSink out) {
         int quads = 0;
         int g = LodStore.GRID;
+        int cb = LodStore.cell();
         for (int lz = 0; lz < REGION; lz++) {
             for (int lx = 0; lx < REGION; lx++) {
                 int cx = regionX * REGION + lx;
@@ -45,7 +47,7 @@ public final class LodMesher {
                     continue;
                 }
                 int d = Math.max(Math.abs(cx - camX), Math.abs(cz - camZ));
-                int s = d >= FAR2 ? 4 : d >= FAR1 ? 2 : 1;
+                int s = scale(d);
                 float sk = sink(cx, cz, camX, camZ, exclude);
                 for (int j = 0; j < g; j += s) {
                     for (int i = 0; i < g; i += s) {
@@ -53,7 +55,7 @@ public final class LodMesher {
                         int gz = cz * g + j;
                         float h = group(store, gx, gz, s, false) - sk;
                         int rgb = group(store, gx, gz, s, true);
-                        float x0 = lx * 16 + i * 4;
+                        float x0 = lx * 16 + i * cb;
                         float z0 = lz * 16 + j * 4;
                         float x1 = x0 + 4 * s;
                         float z1 = z0 + 4 * s;
@@ -87,6 +89,13 @@ public final class LodMesher {
             out.quad(ax, low, az, bx, low, bz, bx, h, bz, ax, h, az, c);
         }
         return 1;
+    }
+
+    /** Во сколько клеток по стороне склеивается группа на этом расстоянии: целевой размер клетки 2/4 блока у камеры, 8 с FAR1, 16 с FAR2. */
+    static int scale(int d) {
+        int c = LodStore.cell();
+        int target = d >= FAR2 ? 16 : d >= FAR1 ? 8 : d >= NEAR ? Math.max(c, 4) : c;
+        return Math.max(1, target / c);
     }
 
     private static float sink(int cx, int cz, int camX, int camZ, int exclude) {

@@ -46,6 +46,10 @@ public final class CoreConfig {
             lod.percent=off
             # lod.total: полная дальность в чанках (настоящие + LOD): 32, 48, 64, 96, 120
             lod.total=32
+            # lod.detail: standard (клетка LOD 4x4 блока) или high (2x2 блока, в 4 раза больше данных). Нужен перезапуск
+            lod.detail=standard
+            # mobai.throttle: далёкие мобы думают реже (в дальней половине прорисовки раз в 4 тика, за её пределами раз в 16)
+            mobai.throttle=true
             """;
 
     private final Properties props;
@@ -96,6 +100,7 @@ public final class CoreConfig {
         ChunkUnload.configure(chunkUnloadDelaySeconds(), chunkUnloadBudget());
         EntityCulling.configure(cullingEntities());
         LodSettings.configure(lodPercent(), lodTotal());
+        MobAiThrottle.configure(mobAiThrottle());
     }
 
     public static CoreConfig load(ModContext ctx) {
@@ -178,6 +183,14 @@ public final class CoreConfig {
         } catch (NumberFormatException e) {
             return 2;
         }
+    }
+
+    public String lodDetail() {
+        return props.getProperty("lod.detail", "standard").trim();
+    }
+
+    public boolean mobAiThrottle() {
+        return !props.getProperty("mobai.throttle", "true").trim().equalsIgnoreCase("false");
     }
 
     public String lodTotal() {

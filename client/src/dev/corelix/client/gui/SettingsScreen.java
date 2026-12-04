@@ -53,6 +53,12 @@ public final class SettingsScreen extends Screen {
                     v -> "LOD: " + (v.equals("off") ? "OFF" : v + "% (" + dev.corelix.core.LodSettings.lodChunks(
                             dev.corelix.core.LodSettings.parse(v)) + "/" + dev.corelix.core.LodSettings.total() + ")"),
                     "Distant terrain in a simplified form. The percent is the share of 32 chunks drawn as LOD, the rest are real chunks. Overworld only. Rejoin the world after changing.");
+            addCycle(cfg, 1, top + 96, "lod.detail", "standard", new String[] {"standard", "high"},
+                    v -> "LOD detail: " + (v.equals("high") ? "2x2" : "4x4") + " blocks",
+                    "Size of one LOD cell. 2x2 looks sharper but uses 4x the memory and sampling. Restart required.");
+            addCycle(cfg, 0, top + 120, "mobai.throttle", "true", new String[] {"true", "false"},
+                    v -> "Far mob AI: " + (v.equals("true") ? "THROTTLED" : "FULL"),
+                    "Mobs in the far half of the draw distance think every 4 ticks, beyond it every 16. Mobs with a target are not affected.");
             addCycle(cfg, 0, top + 96, "lod.total", "32", dev.corelix.core.LodSettings.TOTALS,
                     v -> "Total distance: " + v,
                     "Full view distance in chunks (real + LOD), up to 120. Needs LOD enabled. Farther chunks are drawn more coarsely. Rejoin the world after changing.");

@@ -67,12 +67,13 @@ public final class LodClient {
         }
         ChunkPos cp = chunk.getPos();
         int g = LodStore.GRID;
+        int cb = LodStore.cell();
         LodStore.Cell cell = new LodStore.Cell();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int j = 0; j < g; j++) {
             for (int i = 0; i < g; i++) {
-                int lx = i * 4 + 1;
-                int lz = j * 4 + 1;
+                int lx = i * cb + cb / 2;
+                int lz = j * cb + cb / 2;
                 int h = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz);
                 int y = h - 1;
                 int minY = chunk.getMinY();

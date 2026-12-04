@@ -10,7 +10,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class LodStore {
     /** Ячеек по стороне чанка. */
-    public static final int GRID = 4;
+    /** Клеток на сторону чанка: 4 (клетка 4x4 блока) или 8 (2x2 блока). Задаётся один раз при старте, до создания данных. */
+    public static volatile int GRID = 4;
+
+    public static void setGrid(String detail) {
+        GRID = "high".equalsIgnoreCase(detail == null ? "" : detail.trim()) ? 8 : 4;
+    }
+
+    /** Размер клетки в блоках. */
+    public static int cell() {
+        return 16 / GRID;
+    }
 
     public static final class Cell {
         /** Высота верха поверхности (y первого свободного блока над ней). */
