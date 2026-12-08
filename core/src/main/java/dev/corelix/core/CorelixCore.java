@@ -30,8 +30,13 @@ public final class CorelixCore implements CorelixMod {
                 ctx.info("background worker threads limited to " + workers);
             }
         }
+        HeapTuning.apply(ctx, config.heapTuning());
         CrashAssistant.configure(config.crashAssistant());
         ChunkUnload.configure(config.chunkUnloadDelaySeconds(), config.chunkUnloadBudget());
+        EntityCulling.configure(config.cullingEntities());
+        LodSettings.configure(config.lodPercent(), config.lodTotal());
+        LodStore.setGrid(config.lodDetail());
+        MobAiThrottle.configure(config.mobAiThrottle());
         if (config.profiler()) {
             Profiler.start(ctx, config.profilerIntervalSeconds());
         }

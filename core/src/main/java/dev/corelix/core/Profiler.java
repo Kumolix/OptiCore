@@ -162,7 +162,7 @@ public final class Profiler {
         String prefix = thread.startsWith("Worker-Main") ? "W:" : thread.startsWith("Render thread") ? "R:" : "S:";
         for (StackTraceElement e : st) {
             String c = e.getClassName();
-            if (c.startsWith("net.minecraft.client.renderer.chunk") || c.contains("SectionCompiler") || c.contains("SectionRenderDispatcher")) return prefix + "mesh";
+            if (c.startsWith("net.minecraft.client.renderer.chunk") || c.contains("SectionCompiler") || c.contains("SectionRenderDispatcher")) return prefix + "mesh:" + meshLabel(st);
             if (c.contains("LightEngine") || c.startsWith("net.minecraft.world.level.lighting")) return prefix + "light";
             if (c.startsWith("net.minecraft.world.level.levelgen") || c.startsWith("net.minecraft.world.level.chunk.status")
                     || c.contains("ChunkGenerator") || c.contains("WorldGenRegion")) return prefix + "worldgen:" + worldgenLabel(st);
@@ -173,10 +173,32 @@ public final class Profiler {
             if (c.startsWith("net.minecraft.client.gui")) return prefix + "gui";
             if (c.contains("LevelRenderer")) return prefix + "level-render";
             if (c.contains("ClientPacketListener") || c.contains("ClientChunkCache") || c.startsWith("net.minecraft.network")) return prefix + "network";
-            if (c.startsWith("net.minecraft.server.level.ServerChunkCache") || c.contains("ChunkMap")) return prefix + "chunk-mgmt";
-            if (c.startsWith("net.minecraft.server.level.ServerLevel") || c.startsWith("net.minecraft.world.entity")) return prefix + "entities-tick";
+            if (c.startsWith("net.minecraft.server.level.ServerChunkCache") || c.contains("ChunkMap")) return prefix + "chunk-mgmt:" + gameFrame(st);
+            if (c.startsWith("net.minecraft.server.level.ServerLevel") || c.startsWith("net.minecraft.world.entity")) return prefix + "entities-tick:" + gameFrame(st);
         }
         return prefix + "other:" + otherLabel(st);
+    }
+
+    /** Самый внутренний кадр игры в стеке (для подписей «кто мусорит» на сервере). */
+    private static String gameFrame(StackTraceElement[] st) {
+        for (StackTraceElement e : st) {
+            String c = e.getClassName();
+            if (c.startsWith("net.minecraft") || c.startsWith("com.mojang")) {
+                return shortFrame(e);
+            }
+        }
+        return "misc";
+    }
+
+    /** Внутри построения мешей: самый внутренний кадр игры в стеке (что именно создаёт объекты: модели, блоки, списки). */
+    private static String meshLabel(StackTraceElement[] st) {
+        for (StackTraceElement e : st) {
+            String c = e.getClassName();
+            if (c.startsWith("net.minecraft") || c.startsWith("com.mojang")) {
+                return shortFrame(e);
+            }
+        }
+        return "misc";
     }
 
     /** Внутри генерации мира: первый кадр из levelgen (шум, климат, фичи, структуры), чтобы видеть, что именно аллоцирует. */
@@ -369,8 +391,8 @@ public final class Profiler {
                 Runtime rt = Runtime.getRuntime();
                 line += " | GC pauses " + gcs + ", sum " + gcSum + " ms, worst " + gcMax + " ms"
                         + (gcMax > 0 ? " (" + gcWorst + ")" : "")
-                        + " | heap " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + "/" + (rt.maxMemory() >> 20) + " MB"
-                        + allocationSummary() + whoSummary() + ChunkUnload.reportAndReset();
+                        + " | heap " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + "/" + (rt.totalMemory() >> 20) + " committed/" + (rt.maxMemory() >> 20) + " max MB"
+                        + allocationSummary() + whoSummary() + ChunkUnload.reportAndReset() + EntityCulling.reportAndReset();
                 ctx.info("PROFILE " + line);
             }
         } catch (InterruptedException e) {

@@ -38,8 +38,18 @@ public final class CoreConfig {
             simulation.distance.max=auto
             # crash.assistant: при крахе печатать в лог разбор причины и писать crash-reports/corelix-last-crash.txt
             crash.assistant=true
-            # lod.enabled: дальние чанки в упрощённом виде (в разработке, пока ни на что не влияет)
-            lod.enabled=false
+            # heap.tuning: куча растёт быстрее и не сжимается (меньше полных сборок мусора при заполненной на треть куче)
+            heap.tuning=true
+            # culling.entities: не рисовать сущности (мобы, предметы, рамки), закрытые от камеры полными блоками
+            culling.entities=true
+            # lod.percent: какая доля дальности (32 чанка) рисуется упрощённо (LOD): off, 10, 25, 50, 75, 90 (90 = 30 из 32)
+            lod.percent=off
+            # lod.total: полная дальность в чанках (настоящие + LOD): 32, 48, 64, 96, 120
+            lod.total=32
+            # lod.detail: standard (клетка LOD 4x4 блока) или high (2x2 блока, в 4 раза больше данных). Нужен перезапуск
+            lod.detail=standard
+            # mobai.throttle: далёкие мобы думают реже (в дальней половине прорисовки раз в 4 тика, за её пределами раз в 16)
+            mobai.throttle=true
             """;
 
     private final Properties props;
@@ -88,6 +98,9 @@ public final class CoreConfig {
             // настройка всё равно действует до конца сессии
         }
         ChunkUnload.configure(chunkUnloadDelaySeconds(), chunkUnloadBudget());
+        EntityCulling.configure(cullingEntities());
+        LodSettings.configure(lodPercent(), lodTotal());
+        MobAiThrottle.configure(mobAiThrottle());
     }
 
     public static CoreConfig load(ModContext ctx) {
@@ -172,8 +185,20 @@ public final class CoreConfig {
         }
     }
 
-    public boolean lodEnabled() {
-        return Boolean.parseBoolean(props.getProperty("lod.enabled", "false").trim());
+    public String lodDetail() {
+        return props.getProperty("lod.detail", "standard").trim();
+    }
+
+    public boolean mobAiThrottle() {
+        return !props.getProperty("mobai.throttle", "true").trim().equalsIgnoreCase("false");
+    }
+
+    public String lodTotal() {
+        return props.getProperty("lod.total", "32").trim();
+    }
+
+    public String lodPercent() {
+        return props.getProperty("lod.percent", "off").trim();
     }
 
     /** Число фоновых потоков или 0, если оставить решение игре. */
@@ -200,6 +225,14 @@ public final class CoreConfig {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    public boolean heapTuning() {
+        return Boolean.parseBoolean(props.getProperty("heap.tuning", "true").trim());
+    }
+
+    public boolean cullingEntities() {
+        return Boolean.parseBoolean(props.getProperty("culling.entities", "true").trim());
     }
 
     public boolean crashAssistant() {
