@@ -4,6 +4,12 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.ClassNode;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -180,9 +186,113 @@ public final class FabricModRemapper {
 
     byte[] remapClass(byte[] bytes) {
         ClassReader cr = new ClassReader(bytes);
+        ClassNode cn = new ClassNode();
+        cr.accept(cn, 0);
+        stripServerOnly(cn);
+        remapMixinTargets(cn);
         ClassWriter cw = new ClassWriter(0);
-        cr.accept(new ClassRemapper(cw, remapper), 0);
+        cn.accept(new ClassRemapper(cw, remapper));
         return cw.toByteArray();
+    }
+
+    private static final String ENV = "Lnet/fabricmc/api/Environment;";
+    private static final String ENV_ITF = "Lnet/fabricmc/api/EnvironmentInterface;";
+    private static final String ENV_ITFS = "Lnet/fabricmc/api/EnvironmentInterfaces;";
+    private static final String MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;";
+
+    /** Значение enum-поля {@code value} аннотации (например SERVER у @Environment) или null. */
+    private static String envValue(AnnotationNode a) {
+        if (a.values == null) {
+            return null;
+        }
+        for (int i = 0; i + 1 < a.values.size(); i += 2) {
+            if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof String[] e && e.length == 2) {
+                return e[1];
+            }
+        }
+        return null;
+    }
+
+    private static boolean serverOnly(List<AnnotationNode> visible, List<AnnotationNode> invisible) {
+        for (List<AnnotationNode> list : java.util.Arrays.asList(visible, invisible)) {
+            if (list == null) {
+                continue;
+            }
+            for (AnnotationNode a : list) {
+                if (ENV.equals(a.desc) && "SERVER".equals(envValue(a))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Клиент: убираем методы и поля с {@code @Environment(SERVER)} и интерфейсы с {@code @EnvironmentInterface(SERVER)}, как это делает Fabric Loader. */
+    static void stripServerOnly(ClassNode cn) {
+        cn.methods.removeIf(m -> serverOnly(m.visibleAnnotations, m.invisibleAnnotations));
+        cn.fields.removeIf(f -> serverOnly(f.visibleAnnotations, f.invisibleAnnotations));
+        List<AnnotationNode> itfs = new ArrayList<>();
+        for (List<AnnotationNode> list : java.util.Arrays.asList(cn.visibleAnnotations, cn.invisibleAnnotations)) {
+            if (list == null) {
+                continue;
+            }
+            for (AnnotationNode a : list) {
+                if (ENV_ITF.equals(a.desc)) {
+                    itfs.add(a);
+                } else if (ENV_ITFS.equals(a.desc) && a.values != null) {
+                    for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                        if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?> l) {
+                            for (Object o : l) {
+                                if (o instanceof AnnotationNode n) {
+                                    itfs.add(n);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (AnnotationNode a : itfs) {
+            if (!"SERVER".equals(envValue(a)) || a.values == null) {
+                continue;
+            }
+            for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                if ("itf".equals(a.values.get(i)) && a.values.get(i + 1) instanceof org.objectweb.asm.Type t) {
+                    cn.interfaces.remove(t.getInternalName());
+                    cn.signature = null; // общий вид с убранным интерфейсом уже не сходится
+                }
+            }
+        }
+    }
+
+    /** {@code @Mixin(targets = "net.minecraft.class_123")}: строки с именами классов тоже переводятся (ClassRemapper их не трогает). */
+    private void remapMixinTargets(ClassNode cn) {
+        for (List<AnnotationNode> list : java.util.Arrays.asList(cn.visibleAnnotations, cn.invisibleAnnotations)) {
+            if (list == null) {
+                continue;
+            }
+            for (AnnotationNode a : list) {
+                if (!MIXIN.equals(a.desc) || a.values == null) {
+                    continue;
+                }
+                for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                    if ("targets".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?> l) {
+                        List<Object> mapped = new ArrayList<>();
+                        for (Object o : l) {
+                            mapped.add(o instanceof String str ? mapTargetName(str) : o);
+                        }
+                        a.values.set(i + 1, mapped);
+                    }
+                }
+            }
+        }
+    }
+
+    private String mapTargetName(String name) {
+        boolean dotted = name.indexOf('/') < 0;
+        String internal = name.replace('.', '/');
+        String mapped = mapClassName(internal);
+        return dotted ? mapped.replace('/', '.') : mapped;
     }
 
     String remapText(String s) {

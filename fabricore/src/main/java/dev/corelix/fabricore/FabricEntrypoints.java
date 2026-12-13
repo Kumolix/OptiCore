@@ -9,19 +9,32 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Вызов точек входа Fabric-модов: "main", затем "client". Ошибка одного мода не мешает остальным и игре. */
 public final class FabricEntrypoints {
-    private static final AtomicBoolean RAN = new AtomicBoolean();
+    private static final AtomicBoolean MAIN_RAN = new AtomicBoolean();
+    private static final AtomicBoolean CLIENT_RAN = new AtomicBoolean();
 
     private FabricEntrypoints() {}
 
-    /** Вызывается из миксина в конце конструктора Minecraft. Повторные вызовы игнорируются. */
-    public static void runClientSide() {
-        if (!RAN.compareAndSet(false, true) || FabricRuntime.mods().isEmpty()) {
+    /**
+     * Точки входа "main". Вызывается из миксина в BuiltInRegistries.bootStrap прямо перед заморозкой реестров, чтобы моды могли
+     * регистрировать блоки, предметы и т.п. Если этот момент пропущен (миксин не применился), точки входа сработают позже
+     * из {@link #runClientSide()}. Повторные вызовы игнорируются.
+     */
+    public static void runMain() {
+        if (!MAIN_RAN.compareAndSet(false, true) || FabricRuntime.mods().isEmpty()) {
             return;
         }
         for (LoadedMod mod : FabricRuntime.mods()) {
             for (ModInitializer i : instances(mod, "main", ModInitializer.class)) {
                 guard(mod, "main", i::onInitialize);
             }
+        }
+    }
+
+    /** Вызывается из миксина в конце конструктора Minecraft: "main" (если ещё не было), затем "client". */
+    public static void runClientSide() {
+        runMain();
+        if (!CLIENT_RAN.compareAndSet(false, true) || FabricRuntime.mods().isEmpty()) {
+            return;
         }
         for (LoadedMod mod : FabricRuntime.mods()) {
             for (ClientModInitializer i : instances(mod, "client", ClientModInitializer.class)) {

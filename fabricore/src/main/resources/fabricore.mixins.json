@@ -3,7 +3,8 @@
   "package": "dev.corelix.fabricore.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "MinecraftEntrypointMixin"
+    "MinecraftEntrypointMixin",
+    "RegistryFreezeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

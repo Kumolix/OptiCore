@@ -29,6 +29,9 @@ jobs:
       - name: Проверка логики LOD
         run: bash scripts/test-lod.sh
 
+      - name: Проверка FabriCore (access widener, @Environment)
+        run: bash scripts/test-fabricore.sh
+
       - name: Дымовой тест
         run: bash scripts/smoke.sh
 

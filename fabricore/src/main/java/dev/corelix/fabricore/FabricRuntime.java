@@ -33,6 +33,10 @@ public final class FabricRuntime {
     private static final List<LoadedMod> MODS = new CopyOnWriteArrayList<>();
     private static volatile Path gameDir = Path.of(".");
     private static volatile ModContext context;
+    private static final AccessWideners WIDENERS = new AccessWideners();
+    private static volatile boolean widenersRegistered;
+    /** Версия ремаппера: растёт при изменении результата, чтобы старые кэшированные jar не использовались. */
+    private static final String REMAP_VERSION = "r2";
 
     private FabricRuntime() {}
 
@@ -188,12 +192,36 @@ public final class FabricRuntime {
                         ctx.registerMixinConfig(mc.config());
                     }
                 }
+                loadAccessWidener(ctx, m, out);
                 MODS.add(new LoadedMod(m, out));
                 Mods.addExternal(new Mods.Info(m.id(), m.name() + " (Fabric)", m.version()));
                 ctx.info("Fabric mod " + m.id() + " " + m.version() + " connected");
             } catch (IOException | RuntimeException | LinkageError e) {
                 ctx.warn("Fabric mod '" + m.id() + "' skipped: " + e);
             }
+        }
+    }
+
+    /** Читает access widener мода из переведённого jar и включает преобразование классов игры. */
+    private static void loadAccessWidener(ModContext ctx, FabricModManifest m, Path jar) {
+        if (m.accessWidener() == null) {
+            return;
+        }
+        try (JarFile jf = new JarFile(jar.toFile())) {
+            JarEntry e = jf.getJarEntry(m.accessWidener());
+            if (e == null) {
+                ctx.warn("Fabric mod '" + m.id() + "': access widener " + m.accessWidener() + " not found");
+                return;
+            }
+            String text = new String(jf.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8);
+            int n = WIDENERS.load(text);
+            ctx.info("Fabric mod " + m.id() + ": " + n + " access widener rules");
+            if (!widenersRegistered && n > 0) {
+                widenersRegistered = true;
+                ctx.registerTransformer(WIDENERS);
+            }
+        } catch (IOException | RuntimeException e) {
+            ctx.warn("Fabric mod '" + m.id() + "': access widener not applied: " + e);
         }
     }
 
@@ -254,7 +282,7 @@ public final class FabricRuntime {
     }
 
     private static String key(Path jar, String mapsSig) throws IOException {
-        return sha1(jar.getFileName() + "|" + Files.size(jar) + "|" + Files.getLastModifiedTime(jar).toMillis() + "|" + mapsSig);
+        return sha1(REMAP_VERSION + "|" + jar.getFileName() + "|" + Files.size(jar) + "|" + Files.getLastModifiedTime(jar).toMillis() + "|" + mapsSig);
     }
 
     private static String sha1(String s) {
