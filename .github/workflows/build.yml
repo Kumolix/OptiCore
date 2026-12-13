@@ -32,6 +32,9 @@ jobs:
       - name: Проверка FabriCore (access widener, @Environment)
         run: bash scripts/test-fabricore.sh
 
+      - name: Проверка установщика
+        run: bash scripts/test-installer.sh
+
       - name: Дымовой тест
         run: bash scripts/smoke.sh
 

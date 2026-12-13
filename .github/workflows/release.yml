@@ -52,6 +52,7 @@ jobs:
           curl -fsSL "https://maven.fabricmc.net/net/fabricmc/intermediary/${MC}/intermediary-${MC}-v2.jar" -o /tmp/intermediary.jar
           python3 -c "import zipfile; open('dist/mappings/intermediary.tiny','wb').write(zipfile.ZipFile('/tmp/intermediary.jar').read('mappings/mappings.tiny'))"
           echo "${TAG}" > dist/VERSION
+          bash scripts/build-installer.sh dist "${TAG}" "${MC}" "corelix-installer-${TAG}.jar"
           (cd dist && zip -r ../corelix-bundle.zip .)
           sha256sum corelix-bundle.zip | cut -d' ' -f1 > corelix-bundle.zip.sha256
           cat corelix-bundle.zip.sha256
@@ -61,5 +62,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release create "${TAG}" corelix-bundle.zip corelix-bundle.zip.sha256 \
+          gh release create "${TAG}" corelix-bundle.zip corelix-bundle.zip.sha256 "corelix-installer-${TAG}.jar" \
             --target "${GITHUB_SHA}" --title "Corelix ${TAG}" --generate-notes
