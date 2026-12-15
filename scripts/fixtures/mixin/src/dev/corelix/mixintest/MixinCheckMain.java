@@ -29,7 +29,9 @@ public final class MixinCheckMain {
             Method[] ms = Class.forName(cls, false, loader).getDeclaredMethods();
             boolean ok = Arrays.stream(ms).anyMatch(m -> m.getName().contains("corelix$"));
             System.out.println("MIXIN_CLIENT " + cls + " patched=" + ok);
-            if (!ok && System.getProperty("corelix.expectClientMod") != null) {
+            if (!ok && ("," + System.getProperty("corelix.optionalClasses", "") + ",").contains("," + cls + ",")) {
+                System.out.println("  (необязательный для этой версии)");
+            } else if (!ok && System.getProperty("corelix.expectClientMod") != null) {
                 System.out.println("MIXIN_REAL_FAIL");
                 System.exit(1);
             }

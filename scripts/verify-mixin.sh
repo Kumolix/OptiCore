@@ -42,6 +42,7 @@ jar cf "$W/game/mods/mixintest.jar" -C "$B" .
 [ -f "$ROOT/client/build/corelix-client.jar" ] && cp "$ROOT/client/build/corelix-client.jar" "$ROOT/core/build/libs/corelix-core.jar" "$W/game/mods/"
 
 CLIENT_MOD_FLAG=""; [ -f "$W/game/mods/corelix-client.jar" ] && CLIENT_MOD_FLAG="-Dcorelix.expectClientMod=1"
+OPTIONAL=""; [ -f "$ROOT/client/build/optional.txt" ] && OPTIONAL="$(paste -sd, "$ROOT/client/build/optional.txt")"
 echo "--- запуск через загрузчик"
 set +e
 OUT="$(java -Xmx2g \
@@ -50,6 +51,7 @@ OUT="$(java -Xmx2g \
   -Dcorelix.mappings="$W/client.txt" \
   -Dcorelix.cache="$W/cache" \
   -Dcorelix.mainClass=dev.corelix.mixintest.MixinCheckMain \
+  -Dcorelix.optionalClasses="$OPTIONAL" \
   ${CLIENT_MOD_FLAG:-} \
   -cp "$LOADER:$W/client.jar:$MCLIBS" \
   dev.corelix.loader.CorelixMain --gameDir "$W/game" 2>&1)"

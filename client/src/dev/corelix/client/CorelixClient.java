@@ -6,6 +6,9 @@ import dev.corelix.api.ModContext;
 
 /** Клиентская часть Corelix: правки интерфейса и (позже) оптимизации, привязанные к классам Minecraft. Код пишется в именах Mojang. */
 public final class CorelixClient implements CorelixMod {
+    /** Облегчённая сборка для версии без LOD: маркер {@code corelix.lite} в jar кладёт скрипт сборки. */
+    public static final boolean LITE = CorelixClient.class.getResource("/corelix.lite") != null;
+
     @Override
     public void onInit(ModContext context) {
         context.info("client part ready");

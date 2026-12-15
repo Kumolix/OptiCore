@@ -49,6 +49,7 @@ public final class SettingsScreen extends Screen {
             addCycle(cfg, 1, top + 72, "culling.entities", "true", new String[] {"true", "false"},
                     v -> "Entity culling: " + (v.equals("true") ? "ON" : "OFF"),
                     "Does not draw entities hidden behind solid blocks. Takes effect immediately.");
+            if (!dev.corelix.client.CorelixClient.LITE) {
             addCycle(cfg, 1, top + 48, "lod.percent", "off", dev.corelix.core.LodSettings.VALUES,
                     v -> "LOD: " + (v.equals("off") ? "OFF" : v + "% (" + dev.corelix.core.LodSettings.lodChunks(
                             dev.corelix.core.LodSettings.parse(v)) + "/" + dev.corelix.core.LodSettings.total() + ")"),
@@ -56,12 +57,15 @@ public final class SettingsScreen extends Screen {
             addCycle(cfg, 1, top + 96, "lod.detail", "standard", new String[] {"standard", "high"},
                     v -> "LOD detail: " + (v.equals("high") ? "2x2" : "4x4") + " blocks",
                     "Size of one LOD cell. 2x2 looks sharper but uses 4x the memory and sampling. Restart required.");
+            }
             addCycle(cfg, 0, top + 120, "mobai.throttle", "true", new String[] {"true", "false"},
                     v -> "Far mob AI: " + (v.equals("true") ? "THROTTLED" : "FULL"),
                     "Mobs in the far half of the draw distance think every 4 ticks, beyond it every 16. Mobs with a target are not affected.");
+            if (!dev.corelix.client.CorelixClient.LITE) {
             addCycle(cfg, 0, top + 96, "lod.total", "32", dev.corelix.core.LodSettings.TOTALS,
                     v -> "Total distance: " + v,
                     "Full view distance in chunks (real + LOD), up to 120. Needs LOD enabled. Farther chunks are drawn more coarsely. Rejoin the world after changing.");
+            }
         }
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
                 .bounds(this.width / 2 - 100, this.height - 28, 200, 20).build());
