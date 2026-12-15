@@ -2,12 +2,8 @@ package dev.corelix.client.gui;
 
 import dev.corelix.api.Corelix;
 import dev.corelix.api.Mods;
-import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.gui.components.Button;
@@ -45,17 +41,8 @@ public final class ModsScreen extends Screen {
         if (ICONS.containsKey(m.id())) {
             return ICONS.get(m.id());
         }
-        ResourceLocation loc = null;
-        byte[] png = m.icon();
-        if (png != null) {
-            try {
-                NativeImage img = NativeImage.read(new ByteArrayInputStream(png));
-                loc = ResourceLocation.fromNamespaceAndPath("corelix", "icon/" + m.id().replaceAll("[^a-z0-9_-]", "_"));
-                this.minecraft.getTextureManager().register(loc, new DynamicTexture(img));
-            } catch (Exception | LinkageError e) {
-                loc = null;
-            }
-        }
+        ResourceLocation loc = m.icon() == null ? null
+                : IconGfx.register(this.minecraft, m.id().replaceAll("[^a-z0-9_-]", "_"), m.icon());
         ICONS.put(m.id(), loc);
         return loc;
     }
@@ -74,7 +61,7 @@ public final class ModsScreen extends Screen {
             }
             ResourceLocation ic = icon(m);
             if (ic != null) {
-                g.blit(RenderType::guiTextured, ic, left, y - 2, 0, 0, ICON, ICON, ICON, ICON);
+                IconGfx.draw(g, ic, left, y - 2, ICON);
             }
             g.drawString(this.font, m.name(), left + ICON + 4, y, 0xFFFFFFFF);
             String v = m.version();
