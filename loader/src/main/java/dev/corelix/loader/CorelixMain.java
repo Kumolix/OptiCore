@@ -72,7 +72,7 @@ public final class CorelixMain {
             }
             initMixin(loader, mods);
             dev.corelix.api.Mods.set(mods.stream()
-                    .map(m -> new dev.corelix.api.Mods.Info(m.id(), m.name(), m.version())).collect(java.util.stream.Collectors.toList()));
+                    .map(m -> new dev.corelix.api.Mods.Info(m.id(), m.name(), m.version(), readIcon(m))).collect(java.util.stream.Collectors.toList()));
         } catch (ModLoadException e) {
             Log.error(e.getMessage(), null);
             System.exit(1);
@@ -186,5 +186,23 @@ public final class CorelixMain {
             }
         }
         return urls;
+    }
+
+    /** Читает PNG-иконку мода из его jar; любая ошибка значит «без иконки». */
+    private static byte[] readIcon(ModManifest m) {
+        if (m.icon() == null) {
+            return null;
+        }
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(m.path().toFile())) {
+            java.util.zip.ZipEntry e = z.getEntry(m.icon());
+            if (e == null || e.getSize() > 1_000_000) {
+                return null;
+            }
+            try (java.io.InputStream in = z.getInputStream(e)) {
+                return dev.corelix.api.Io.readAll(in);
+            }
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

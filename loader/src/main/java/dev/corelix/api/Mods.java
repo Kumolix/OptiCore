@@ -9,12 +9,22 @@ public final class Mods {
         private final String id;
         private final String name;
         private final String version;
+        private final byte[] icon;
 
         public Info(String id, String name, String version) {
+            this(id, name, version, null);
+        }
+
+        /** @param icon PNG-иконка мода или null */
+        public Info(String id, String name, String version, byte[] icon) {
             this.id = id;
             this.name = name;
             this.version = version;
+            this.icon = icon;
         }
+
+        /** PNG-байты иконки мода или null, если иконки нет. */
+        public byte[] icon() { return icon; }
 
         public String id() { return id; }
         public String name() { return name; }

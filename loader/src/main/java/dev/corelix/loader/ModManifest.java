@@ -21,9 +21,10 @@ public final class ModManifest {
     private final List<String> mixins;
     private final int api;
     private final Path path;
+    private final String icon;
 
     ModManifest(String id, String version, String name, String entrypoint, List<String> depends,
-            List<String> mixins, int api, Path path) {
+            List<String> mixins, int api, Path path, String icon) {
         this.id = id;
         this.version = version;
         this.name = name;
@@ -32,6 +33,7 @@ public final class ModManifest {
         this.mixins = mixins;
         this.api = api;
         this.path = path;
+        this.icon = icon;
     }
 
     public String id() { return id; }
@@ -42,6 +44,8 @@ public final class ModManifest {
     public List<String> mixins() { return mixins; }
     public int api() { return api; }
     public Path path() { return path; }
+    /** Путь к PNG-иконке внутри jar (ключ {@code icon}) или null. */
+    public String icon() { return icon; }
 
     public static final String FILE_NAME = "corelix.mod.properties";
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
@@ -106,7 +110,8 @@ public final class ModManifest {
                 java.util.Collections.unmodifiableList(new java.util.ArrayList<>(depends)),
                 java.util.Collections.unmodifiableList(new java.util.ArrayList<>(mixins)),
                 api,
-                jar);
+                jar,
+                trimmed(p, "icon"));
     }
 
     private static String trimmed(Properties p, String key) {

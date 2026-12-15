@@ -1,5 +1,16 @@
 # Corelix
 
+<p align="center"><img src="installer/resources/corelix-icon.png" width="96" alt="Corelix"></p>
+
+| Иконка | Компонент |
+|---|---|
+| <img src="installer/resources/corelix-icon.png" width="48"> | **Corelix** — загрузчик и профиль в лаунчере |
+| <img src="core/src/main/resources/corelix-icon.png" width="48"> | **Corelix Core** — ядро оптимизаций |
+| <img src="client/resources/corelix-icon.png" width="48"> | **Corelix Client** — клиентские оптимизации, LOD, настройки |
+| <img src="fabricore/src/main/resources/corelix-icon.png" width="48"> | **FabriCore API** — совместимость с Fabric-модами |
+
+Иконки модов показываются на экране «Моды» (ключ `icon` в `corelix.mod.properties`: путь к PNG внутри jar).
+
 Свой загрузчик для клиента Minecraft Java **1.21.3**, который грузит только моды-оптимизации
 (как Fabric, но без обычных модов). Цель: Pojav на Android и прирост на ПК.
 Сетевой протокол не трогаем, поэтому ванильный клиент заходит по LAN как обычно.
