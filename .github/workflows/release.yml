@@ -57,10 +57,30 @@ jobs:
           sha256sum corelix-bundle.zip | cut -d' ' -f1 > corelix-bundle.zip.sha256
           cat corelix-bundle.zip.sha256
 
+      - name: Другие версии Minecraft (без LOD)
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p extra
+          for V in $(grep -v '^#' client/versions.conf | cut -d'|' -f1 | grep -vx "$(grep '^minecraftVersion=' gradle.properties | cut -d= -f2)"); do
+            echo "=== $V"
+            CORELIX_VERIFY_DIR="$RUNNER_TEMP/mc-$V" bash scripts/build-client-mod.sh "$V"
+            D="dist-$V"; rm -rf "$D"; mkdir -p "$D/mods" "$D/libs" "$D/mappings"
+            cp loader/build/libs/corelix-loader.jar "$D/"
+            cp core/build/libs/corelix-core.jar client/build/corelix-client.jar "$D/mods/"
+            cp mixin-support/build/bundle/*.jar remap/build/libs/corelix-remap.jar "$D/libs/"
+            curl -fsSL "https://maven.fabricmc.net/net/fabricmc/intermediary/${V}/intermediary-${V}-v2.jar" -o /tmp/im.jar \
+              && python3 -c "import zipfile; open('$D/mappings/intermediary.tiny','wb').write(zipfile.ZipFile('/tmp/im.jar').read('mappings/mappings.tiny'))" \
+              || echo "intermediary для $V недоступен, пропускаю"
+            echo "${TAG}" > "$D/VERSION"
+            bash scripts/build-installer.sh "$D" "${TAG}" "$V" "extra/corelix-installer-${TAG}-mc${V}.jar"
+          done
+          ls -l extra
+
       - name: Опубликовать релиз
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release create "${TAG}" corelix-bundle.zip corelix-bundle.zip.sha256 "corelix-installer-${TAG}.jar" \
+          gh release create "${TAG}" corelix-bundle.zip corelix-bundle.zip.sha256 "corelix-installer-${TAG}.jar" extra/*.jar \
             --target "${GITHUB_SHA}" --title "Corelix ${TAG}" --generate-notes
