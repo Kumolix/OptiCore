@@ -46,11 +46,11 @@ public final class CorelixMain {
             List<Path> libs = discoverLibs(gameDir);
 
             String mappings = System.getProperty("corelix.mappings");
-            if (mappings != null && !mappings.isBlank()) {
+            if (mappings != null && !dev.corelix.api.Io.blank(mappings)) {
                 Path clientJar = RemapStep.findClientJar(classpath);
-                Path cache = Path.of(System.getProperty("corelix.cache",
+                Path cache = java.nio.file.Paths.get(System.getProperty("corelix.cache",
                         gameDir.resolve("corelix").resolve("cache").toString())).toAbsolutePath().normalize();
-                Path remapped = RemapStep.run(toUrls(libs), clientJar, Path.of(mappings).toAbsolutePath(), cache);
+                Path remapped = RemapStep.run(toUrls(libs), clientJar, java.nio.file.Paths.get(mappings).toAbsolutePath(), cache);
                 classpath.set(classpath.indexOf(clientJar), remapped);
                 Log.info("client: " + remapped.getFileName());
             }
@@ -62,7 +62,7 @@ public final class CorelixMain {
             loader = new CorelixClassLoader(toUrls(all), CorelixMain.class.getClassLoader());
             Thread.currentThread().setContextClassLoader(loader);
 
-            mods = DependencySorter.sort(ModDiscovery.discover(Path.of(System.getProperty("corelix.mods",
+            mods = DependencySorter.sort(ModDiscovery.discover(java.nio.file.Paths.get(System.getProperty("corelix.mods",
                     gameDir.resolve("mods").toString())).toAbsolutePath().normalize()));
             for (ModManifest mod : mods) {
                 loader.addPath(mod.path());
@@ -72,7 +72,7 @@ public final class CorelixMain {
             }
             initMixin(loader, mods);
             dev.corelix.api.Mods.set(mods.stream()
-                    .map(m -> new dev.corelix.api.Mods.Info(m.id(), m.name(), m.version())).toList());
+                    .map(m -> new dev.corelix.api.Mods.Info(m.id(), m.name(), m.version())).collect(java.util.stream.Collectors.toList()));
         } catch (ModLoadException e) {
             Log.error(e.getMessage(), null);
             System.exit(1);
@@ -99,10 +99,11 @@ public final class CorelixMain {
             throw new ModLoadException("mod '" + mod.id() + "': failed to create entrypoint "
                     + mod.entrypoint() + " (" + e + ")");
         }
-        if (!(instance instanceof CorelixMod corelixMod)) {
+        if (!(instance instanceof CorelixMod)) {
             throw new ModLoadException("mod '" + mod.id() + "': " + mod.entrypoint()
                     + " does not implement dev.corelix.api.CorelixMod");
         }
+        CorelixMod corelixMod = (CorelixMod) instance;
         Log.info("mod " + mod.id() + " " + mod.version());
         corelixMod.onInit(new ModContextImpl(mod.id(), gameDir, loader));
     }
@@ -142,18 +143,18 @@ public final class CorelixMain {
     private static Path parseGameDir(String[] args) {
         for (int i = 0; i < args.length - 1; i++) {
             if ("--gameDir".equals(args[i])) {
-                return Path.of(args[i + 1]).toAbsolutePath().normalize();
+                return java.nio.file.Paths.get(args[i + 1]).toAbsolutePath().normalize();
             }
         }
-        return Path.of("").toAbsolutePath();
+        return java.nio.file.Paths.get("").toAbsolutePath();
     }
 
     /** Элементы classpath JVM в исходном порядке (изменяемый список). */
     private static List<Path> classpathPaths() {
         List<Path> paths = new ArrayList<>();
         for (String entry : System.getProperty("java.class.path", "").split(File.pathSeparator)) {
-            if (!entry.isBlank()) {
-                paths.add(Path.of(entry).toAbsolutePath().normalize());
+            if (!dev.corelix.api.Io.blank(entry)) {
+                paths.add(java.nio.file.Paths.get(entry).toAbsolutePath().normalize());
             }
         }
         return paths;
@@ -161,7 +162,7 @@ public final class CorelixMain {
 
     /** Jar-библиотеки Corelix (ремаппер, позже Mixin и ASM). Они не лежат в classpath игры. */
     private static List<Path> discoverLibs(Path gameDir) {
-        Path dir = Path.of(System.getProperty("corelix.libs",
+        Path dir = java.nio.file.Paths.get(System.getProperty("corelix.libs",
                 gameDir.resolve("corelix").resolve("libs").toString())).toAbsolutePath().normalize();
         List<Path> libs = new ArrayList<>();
         if (Files.isDirectory(dir)) {

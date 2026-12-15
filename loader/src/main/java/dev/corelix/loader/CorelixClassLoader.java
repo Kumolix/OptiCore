@@ -40,7 +40,7 @@ public final class CorelixClassLoader extends URLClassLoader {
     private volatile ClassTransformer mixinTransformer;
 
     public CorelixClassLoader(List<URL> urls, ClassLoader parent) {
-        super("corelix", urls.toArray(new URL[0]), parent);
+        super(urls.toArray(new URL[0]), parent);
     }
 
     public void addPath(Path path) {
@@ -81,7 +81,7 @@ public final class CorelixClassLoader extends URLClassLoader {
         }
         byte[] bytes;
         try (InputStream in = url.openStream()) {
-            bytes = in.readAllBytes();
+            bytes = dev.corelix.api.Io.readAll(in);
         } catch (IOException e) {
             return null;
         }
@@ -142,7 +142,7 @@ public final class CorelixClassLoader extends URLClassLoader {
         }
         byte[] bytes;
         try (InputStream in = resource.openStream()) {
-            bytes = in.readAllBytes();
+            bytes = dev.corelix.api.Io.readAll(in);
         } catch (IOException e) {
             throw new ClassNotFoundException(name, e);
         }
@@ -197,7 +197,7 @@ public final class CorelixClassLoader extends URLClassLoader {
             return;
         }
         String pkg = className.substring(0, dot);
-        if (getDefinedPackage(pkg) == null) {
+        if (getPackage(pkg) == null) {
             try {
                 definePackage(pkg, null, null, null, null, null, null, null);
             } catch (IllegalArgumentException alreadyDefinedByAnotherThread) {

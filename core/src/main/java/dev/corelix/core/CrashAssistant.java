@@ -57,8 +57,8 @@ public final class CrashAssistant {
                 if (crash != null) {
                     crash.printStackTrace(new PrintWriter(trace));
                 }
-                Files.writeString(dir.resolve("corelix-last-crash.txt"),
-                        LocalDateTime.now() + "\n" + summary + "\n" + trace, StandardCharsets.UTF_8);
+                Files.write(dir.resolve("corelix-last-crash.txt"),
+                        (LocalDateTime.now() + "\n" + summary + "\n" + trace).getBytes(StandardCharsets.UTF_8));
                 System.out.println("[Corelix] summary saved: crash-reports/corelix-last-crash.txt");
             }
         } catch (IOException | RuntimeException e) {

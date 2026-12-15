@@ -124,7 +124,8 @@ public final class Profiler {
     private static void registerGcListeners(ModContext ctx) {
         try {
             for (GarbageCollectorMXBean bean : ManagementFactory.getGarbageCollectorMXBeans()) {
-                if (bean instanceof NotificationEmitter emitter) {
+                if (bean instanceof NotificationEmitter) {
+                    NotificationEmitter emitter = (NotificationEmitter) bean;
                     emitter.addNotificationListener((notification, handback) -> onGcNotification(notification), null, null);
                 }
             }
@@ -245,9 +246,11 @@ public final class Profiler {
     private static void sampler() {
         try {
             java.lang.management.ThreadMXBean base = ManagementFactory.getThreadMXBean();
-            if (!(base instanceof com.sun.management.ThreadMXBean tmx) || !tmx.isThreadAllocatedMemorySupported()) {
+            if (!(base instanceof com.sun.management.ThreadMXBean)
+                    || !((com.sun.management.ThreadMXBean) base).isThreadAllocatedMemorySupported()) {
                 return;
             }
+            com.sun.management.ThreadMXBean tmx = (com.sun.management.ThreadMXBean) base;
             long[] watched = new long[0];
             long refresh = 0;
             while (!Thread.currentThread().isInterrupted()) {
@@ -332,9 +335,11 @@ public final class Profiler {
     private static String allocationSummary() {
         try {
             java.lang.management.ThreadMXBean base = ManagementFactory.getThreadMXBean();
-            if (!(base instanceof com.sun.management.ThreadMXBean tmx) || !tmx.isThreadAllocatedMemorySupported()) {
+            if (!(base instanceof com.sun.management.ThreadMXBean)
+                    || !((com.sun.management.ThreadMXBean) base).isThreadAllocatedMemorySupported()) {
                 return "";
             }
+            com.sun.management.ThreadMXBean tmx = (com.sun.management.ThreadMXBean) base;
             long[] ids = tmx.getAllThreadIds();
             long[] bytes = tmx.getThreadAllocatedBytes(ids);
             java.lang.management.ThreadInfo[] infos = tmx.getThreadInfo(ids);

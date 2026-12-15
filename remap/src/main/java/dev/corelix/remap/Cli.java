@@ -8,13 +8,13 @@ public final class Cli {
 
     public static void main(String[] args) throws Exception {
         if (args.length == 4 && args[0].equals("remap")) {
-            ClientRemapper.remapTo(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]));
+            ClientRemapper.remapTo(java.nio.file.Paths.get(args[1]), java.nio.file.Paths.get(args[2]), java.nio.file.Paths.get(args[3]));
         } else if (args.length == 3 && args[0].equals("verify")) {
-            System.exit(Verify.run(Path.of(args[1]), Path.of(args[2])));
+            System.exit(Verify.run(java.nio.file.Paths.get(args[1]), java.nio.file.Paths.get(args[2])));
         } else if (args.length == 5 && args[0].equals("remap-fabric")) {
-            FabricModRemapper.create(Path.of(args[2]), Path.of(args[1])).remapJar(Path.of(args[3]), Path.of(args[4]));
+            FabricModRemapper.create(java.nio.file.Paths.get(args[2]), java.nio.file.Paths.get(args[1])).remapJar(java.nio.file.Paths.get(args[3]), java.nio.file.Paths.get(args[4]));
         } else if (args.length == 3 && args[0].equals("verify-fabric")) {
-            System.exit(verifyFabric(Path.of(args[1]), Path.of(args[2])));
+            System.exit(verifyFabric(java.nio.file.Paths.get(args[1]), java.nio.file.Paths.get(args[2])));
         } else {
             System.err.println("usage:\n  remap <client.jar> <client.txt> <out.jar>\n  verify <remapped.jar> <libs-dir>\n  remap-fabric <client.txt> <intermediary.tiny> <mod.jar> <out.jar>\n  verify-fabric <client.txt> <intermediary.tiny>");
             System.exit(2);

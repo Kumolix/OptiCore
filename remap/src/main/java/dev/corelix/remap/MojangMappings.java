@@ -126,21 +126,25 @@ final class MojangMappings {
         }
         String base;
         switch (type) {
-            case "int" -> base = "I";
-            case "long" -> base = "J";
-            case "boolean" -> base = "Z";
-            case "byte" -> base = "B";
-            case "char" -> base = "C";
-            case "short" -> base = "S";
-            case "float" -> base = "F";
-            case "double" -> base = "D";
-            case "void" -> base = "V";
-            default -> {
+            case "int": base = "I"; break;
+            case "long": base = "J"; break;
+            case "boolean": base = "Z"; break;
+            case "byte": base = "B"; break;
+            case "char": base = "C"; break;
+            case "short": base = "S"; break;
+            case "float": base = "F"; break;
+            case "double": base = "D"; break;
+            case "void": base = "V"; break;
+            default: {
                 String internal = type.replace('.', '/');
                 String obf = mojToObf.get(internal);
                 base = "L" + (obf != null ? obf : internal) + ";";
             }
         }
-        return "[".repeat(dims) + base;
+        StringBuilder arr = new StringBuilder();
+        for (int d = 0; d < dims; d++) {
+            arr.append('[');
+        }
+        return arr.append(base).toString();
     }
 }

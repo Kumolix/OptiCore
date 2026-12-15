@@ -119,7 +119,7 @@ public final class FabricModRemapper {
 
     /** Переписывает jar мода. Подписи (META-INF/*.SF и т.п.) выбрасываются: после правки они недействительны. */
     public void remapJar(Path in, Path out) throws IOException {
-        remapJar(in, out, java.util.Set.of());
+        remapJar(in, out, java.util.Collections.emptySet());
     }
 
     /**
@@ -139,7 +139,7 @@ public final class FabricModRemapper {
                 }
                 byte[] data;
                 try (InputStream is = zip.getInputStream(e)) {
-                    data = is.readAllBytes();
+                    data = RIo.readAll(is);
                 }
                 if (name.endsWith(".class")) {
                     data = remapClass(data);
@@ -206,8 +206,9 @@ public final class FabricModRemapper {
             return null;
         }
         for (int i = 0; i + 1 < a.values.size(); i += 2) {
-            if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof String[] e && e.length == 2) {
-                return e[1];
+            Object v = a.values.get(i + 1);
+            if ("value".equals(a.values.get(i)) && v instanceof String[] && ((String[]) v).length == 2) {
+                return ((String[]) v)[1];
             }
         }
         return null;
@@ -241,10 +242,10 @@ public final class FabricModRemapper {
                     itfs.add(a);
                 } else if (ENV_ITFS.equals(a.desc) && a.values != null) {
                     for (int i = 0; i + 1 < a.values.size(); i += 2) {
-                        if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?> l) {
-                            for (Object o : l) {
-                                if (o instanceof AnnotationNode n) {
-                                    itfs.add(n);
+                        if ("value".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?>) {
+                            for (Object o : (List<?>) a.values.get(i + 1)) {
+                                if (o instanceof AnnotationNode) {
+                                    itfs.add((AnnotationNode) o);
                                 }
                             }
                         }
@@ -257,8 +258,8 @@ public final class FabricModRemapper {
                 continue;
             }
             for (int i = 0; i + 1 < a.values.size(); i += 2) {
-                if ("itf".equals(a.values.get(i)) && a.values.get(i + 1) instanceof org.objectweb.asm.Type t) {
-                    cn.interfaces.remove(t.getInternalName());
+                if ("itf".equals(a.values.get(i)) && a.values.get(i + 1) instanceof org.objectweb.asm.Type) {
+                    cn.interfaces.remove(((org.objectweb.asm.Type) a.values.get(i + 1)).getInternalName());
                     cn.signature = null; // общий вид с убранным интерфейсом уже не сходится
                 }
             }
@@ -276,10 +277,10 @@ public final class FabricModRemapper {
                     continue;
                 }
                 for (int i = 0; i + 1 < a.values.size(); i += 2) {
-                    if ("targets".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?> l) {
+                    if ("targets".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?>) {
                         List<Object> mapped = new ArrayList<>();
-                        for (Object o : l) {
-                            mapped.add(o instanceof String str ? mapTargetName(str) : o);
+                        for (Object o : (List<?>) a.values.get(i + 1)) {
+                            mapped.add(o instanceof String ? mapTargetName((String) o) : o);
                         }
                         a.values.set(i + 1, mapped);
                     }
@@ -303,7 +304,7 @@ public final class FabricModRemapper {
 
     private String replaceAll(Pattern p, String s, boolean isClass) {
         Matcher m = p.matcher(s);
-        StringBuilder sb = new StringBuilder();
+        StringBuffer sb = new StringBuffer();
         while (m.find()) {
             String found = m.group();
             String repl;

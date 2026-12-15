@@ -28,7 +28,7 @@ public final class ModDiscovery {
         try (Stream<Path> s = Files.list(modsDir)) {
             jars = s.filter(f -> f.getFileName().toString().toLowerCase().endsWith(".jar"))
                     .sorted()
-                    .toList();
+                    .collect(java.util.stream.Collectors.toList());
         } catch (IOException e) {
             throw new ModLoadException("failed to read folder " + modsDir + ": " + e);
         }

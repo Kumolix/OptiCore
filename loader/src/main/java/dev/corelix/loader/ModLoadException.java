@@ -8,11 +8,11 @@ public final class ModLoadException extends RuntimeException {
 
     public ModLoadException(List<String> problems) {
         super("Corelix: failed to load mods:\n - " + String.join("\n - ", problems));
-        this.problems = List.copyOf(problems);
+        this.problems = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(problems));
     }
 
     public ModLoadException(String problem) {
-        this(List.of(problem));
+        this(java.util.Arrays.asList(problem));
     }
 
     public List<String> problems() {

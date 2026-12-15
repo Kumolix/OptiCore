@@ -53,7 +53,7 @@ public final class DependencySorter {
         while (!ready.isEmpty()) {
             String id = ready.poll();
             result.add(byId.get(id));
-            for (String child : dependents.getOrDefault(id, List.of())) {
+            for (String child : dependents.getOrDefault(id, java.util.Collections.emptyList())) {
                 if (pending.merge(child, -1, Integer::sum) == 0) {
                     ready.add(child);
                 }

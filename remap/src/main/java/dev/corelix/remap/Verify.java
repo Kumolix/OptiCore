@@ -44,7 +44,7 @@ final class Verify {
         urls.add(remappedJar.toUri().toURL());
         if (Files.isDirectory(libsDir)) {
             try (Stream<Path> s = Files.list(libsDir)) {
-                for (Path p : s.filter(f -> f.toString().endsWith(".jar")).sorted().toList()) {
+                for (Path p : s.filter(f -> f.toString().endsWith(".jar")).sorted().collect(java.util.stream.Collectors.toList())) {
                     urls.add(p.toUri().toURL());
                 }
             }
@@ -54,7 +54,7 @@ final class Verify {
         int ignored = 0;
         Map<String, Integer> byError = new TreeMap<>();
         List<String> samples = new ArrayList<>();
-        try (URLClassLoader loader = new URLClassLoader(urls.toArray(new URL[0]), ClassLoader.getPlatformClassLoader());
+        try (URLClassLoader loader = new URLClassLoader(urls.toArray(new URL[0]), ClassLoader.getSystemClassLoader().getParent());
                 ZipFile zip = new ZipFile(remappedJar.toFile())) {
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {

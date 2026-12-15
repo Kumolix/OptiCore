@@ -5,9 +5,23 @@ import java.util.List;
 /** Список загруженных модов (для экрана «Моды» и диагностики). Заполняется загрузчиком до запуска игры. */
 public final class Mods {
     /** Сведения об одном моде. */
-    public record Info(String id, String name, String version) {}
+    public static final class Info {
+        private final String id;
+        private final String name;
+        private final String version;
 
-    private static volatile List<Info> loaded = List.of();
+        public Info(String id, String name, String version) {
+            this.id = id;
+            this.name = name;
+            this.version = version;
+        }
+
+        public String id() { return id; }
+        public String name() { return name; }
+        public String version() { return version; }
+    }
+
+    private static volatile List<Info> loaded = java.util.Collections.emptyList();
 
     private Mods() {}
 
@@ -29,6 +43,6 @@ public final class Mods {
 
     /** Вызывается только загрузчиком. */
     public static void set(List<Info> mods) {
-        loaded = List.copyOf(mods);
+        loaded = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(mods));
     }
 }

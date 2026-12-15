@@ -12,15 +12,36 @@ import java.util.regex.Pattern;
  * Манифест мода: файл {@code corelix.mod.properties} в корне jar.
  * Только jar с таким файлом считаются модами Corelix, остальное из папки mods игнорируется.
  */
-public record ModManifest(
-        String id,
-        String version,
-        String name,
-        String entrypoint,
-        List<String> depends,
-        List<String> mixins,
-        int api,
-        Path path) {
+public final class ModManifest {
+    private final String id;
+    private final String version;
+    private final String name;
+    private final String entrypoint;
+    private final List<String> depends;
+    private final List<String> mixins;
+    private final int api;
+    private final Path path;
+
+    ModManifest(String id, String version, String name, String entrypoint, List<String> depends,
+            List<String> mixins, int api, Path path) {
+        this.id = id;
+        this.version = version;
+        this.name = name;
+        this.entrypoint = entrypoint;
+        this.depends = depends;
+        this.mixins = mixins;
+        this.api = api;
+        this.path = path;
+    }
+
+    public String id() { return id; }
+    public String version() { return version; }
+    public String name() { return name; }
+    public String entrypoint() { return entrypoint; }
+    public List<String> depends() { return depends; }
+    public List<String> mixins() { return mixins; }
+    public int api() { return api; }
+    public Path path() { return path; }
 
     public static final String FILE_NAME = "corelix.mod.properties";
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
@@ -82,8 +103,8 @@ public record ModManifest(
                 version == null ? "0" : version,
                 name == null ? id : name,
                 entrypoint,
-                List.copyOf(depends),
-                List.copyOf(mixins),
+                java.util.Collections.unmodifiableList(new java.util.ArrayList<>(depends)),
+                java.util.Collections.unmodifiableList(new java.util.ArrayList<>(mixins)),
                 api,
                 jar);
     }

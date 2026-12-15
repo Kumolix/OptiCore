@@ -67,7 +67,7 @@ public final class ClientRemapper {
                     }
                     byte[] data;
                     try (InputStream in = zip.getInputStream(e)) {
-                        data = in.readAllBytes();
+                        data = RIo.readAll(in);
                     }
                     if (name.endsWith(".class")) {
                         ClassReader cr = new ClassReader(data);

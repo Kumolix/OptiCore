@@ -41,7 +41,7 @@ final class RemapStep {
         // Родитель это загрузчик платформы, а не classpath игры: так ремаппер не подхватит чужую (старую) версию ASM
         // из библиотек Minecraft и использует только свои jar из libs.
         try (URLClassLoader tool = new URLClassLoader(
-                "corelix-remap", libUrls.toArray(new URL[0]), ClassLoader.getPlatformClassLoader())) {
+                libUrls.toArray(new URL[0]), ClassLoader.getSystemClassLoader().getParent())) {
             Class<?> remapper;
             try {
                 remapper = Class.forName(REMAPPER_CLASS, true, tool);

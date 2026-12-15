@@ -22,7 +22,7 @@ public final class CrashAnalyzer {
             root = root.getCause();
         }
         out.add("What: " + describe(crash) + (root != crash ? "  <- root cause: " + describe(root) : ""));
-        if (title != null && !title.isBlank()) {
+        if (title != null && !dev.corelix.api.Io.blank(title)) {
             out.add("Where: " + title);
         }
 
@@ -86,7 +86,7 @@ public final class CrashAnalyzer {
     private static String describe(Throwable t) {
         String m = t.getMessage();
         String name = t.getClass().getSimpleName();
-        return m == null || m.isBlank() ? name : name + ": " + (m.length() > 200 ? m.substring(0, 200) + "..." : m);
+        return m == null || dev.corelix.api.Io.blank(m) ? name : name + ": " + (m.length() > 200 ? m.substring(0, 200) + "..." : m);
     }
 
     private static String shortName(String cls) {

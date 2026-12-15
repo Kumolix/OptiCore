@@ -15,7 +15,18 @@ import java.util.zip.ZipFile;
  * через подкласс находил имя Mojang, объявленное в родителе или интерфейсе.
  */
 final class Hierarchy {
-    record Info(String superName, String[] interfaces) {}
+    static final class Info {
+        private final String superName;
+        private final String[] interfaces;
+
+        Info(String superName, String[] interfaces) {
+            this.superName = superName;
+            this.interfaces = interfaces;
+        }
+
+        String superName() { return superName; }
+        String[] interfaces() { return interfaces; }
+    }
 
     private final Map<String, Info> classes = new HashMap<>();
 

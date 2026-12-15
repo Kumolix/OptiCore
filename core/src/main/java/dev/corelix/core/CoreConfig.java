@@ -13,44 +13,43 @@ import java.util.Properties;
 
 /** Конфиг {@code config/corelix.properties}. Если файла нет, создаётся с комментариями. */
 public final class CoreConfig {
-    private static final String TEMPLATE = """
-            # Corelix Core
-            # profile: auto | mobile | desktop (auto = определить по окружению; pojav = mobile)
-            profile=auto
-            # executor.threads: число рабочих потоков, auto = по профилю и числу ядер
-            executor.threads=auto
-            # gc.monitor: писать в лог паузы сборщика мусора и занятость кучи
-            gc.monitor=true
-            # gc.monitor.interval: период проверки, секунды
-            gc.monitor.interval=10
-            # profiler: раз в период печатать в лог время кадров, обработку чанков и паузы GC (строки PROFILE)
-            profiler=true
-            profiler.interval=10
-            # chunk.unload.delay: выгружать ненужный чанк через N секунд после того, как он стал ненужным (0 = как в ванили)
-            chunk.unload.delay=5
-            # chunk.unload.budget: сколько чанков за тик выгружать после истечения задержки (очередь, а не пачка)
-            chunk.unload.budget=2
-            # worker.threads: число фоновых потоков игры (генерация, меши, ввод-вывод). auto = на телефоне половина ядер
-            # (меньше одновременной аллокации и пауз GC), на ПК как в ваниле. Нужен перезапуск.
-            worker.threads=auto
-            # simulation.distance.max: потолок дальности симуляции во встроенном сервере в чанках (auto = на телефоне 8,
-            # на ПК без ограничения; 0 = без ограничения). Влияет на тики мобов и сущностей. Действует при входе в мир.
-            simulation.distance.max=auto
-            # crash.assistant: при крахе печатать в лог разбор причины и писать crash-reports/corelix-last-crash.txt
-            crash.assistant=true
-            # heap.tuning: куча растёт быстрее и не сжимается (меньше полных сборок мусора при заполненной на треть куче)
-            heap.tuning=true
-            # culling.entities: не рисовать сущности (мобы, предметы, рамки), закрытые от камеры полными блоками
-            culling.entities=true
-            # lod.percent: какая доля дальности (32 чанка) рисуется упрощённо (LOD): off, 10, 25, 50, 75, 90 (90 = 30 из 32)
-            lod.percent=off
-            # lod.total: полная дальность в чанках (настоящие + LOD): 32, 48, 64, 96, 120
-            lod.total=32
-            # lod.detail: standard (клетка LOD 4x4 блока) или high (2x2 блока, в 4 раза больше данных). Нужен перезапуск
-            lod.detail=standard
-            # mobai.throttle: далёкие мобы думают реже (в дальней половине прорисовки раз в 4 тика, за её пределами раз в 16)
-            mobai.throttle=true
-            """;
+    private static final String TEMPLATE =
+            "# Corelix Core\n" +
+            "# profile: auto | mobile | desktop (auto = определить по окружению; pojav = mobile)\n" +
+            "profile=auto\n" +
+            "# executor.threads: число рабочих потоков, auto = по профилю и числу ядер\n" +
+            "executor.threads=auto\n" +
+            "# gc.monitor: писать в лог паузы сборщика мусора и занятость кучи\n" +
+            "gc.monitor=true\n" +
+            "# gc.monitor.interval: период проверки, секунды\n" +
+            "gc.monitor.interval=10\n" +
+            "# profiler: раз в период печатать в лог время кадров, обработку чанков и паузы GC (строки PROFILE)\n" +
+            "profiler=true\n" +
+            "profiler.interval=10\n" +
+            "# chunk.unload.delay: выгружать ненужный чанк через N секунд после того, как он стал ненужным (0 = как в ванили)\n" +
+            "chunk.unload.delay=5\n" +
+            "# chunk.unload.budget: сколько чанков за тик выгружать после истечения задержки (очередь, а не пачка)\n" +
+            "chunk.unload.budget=2\n" +
+            "# worker.threads: число фоновых потоков игры (генерация, меши, ввод-вывод). auto = на телефоне половина ядер\n" +
+            "# (меньше одновременной аллокации и пауз GC), на ПК как в ваниле. Нужен перезапуск.\n" +
+            "worker.threads=auto\n" +
+            "# simulation.distance.max: потолок дальности симуляции во встроенном сервере в чанках (auto = на телефоне 8,\n" +
+            "# на ПК без ограничения; 0 = без ограничения). Влияет на тики мобов и сущностей. Действует при входе в мир.\n" +
+            "simulation.distance.max=auto\n" +
+            "# crash.assistant: при крахе печатать в лог разбор причины и писать crash-reports/corelix-last-crash.txt\n" +
+            "crash.assistant=true\n" +
+            "# heap.tuning: куча растёт быстрее и не сжимается (меньше полных сборок мусора при заполненной на треть куче)\n" +
+            "heap.tuning=true\n" +
+            "# culling.entities: не рисовать сущности (мобы, предметы, рамки), закрытые от камеры полными блоками\n" +
+            "culling.entities=true\n" +
+            "# lod.percent: какая доля дальности (32 чанка) рисуется упрощённо (LOD): off, 10, 25, 50, 75, 90 (90 = 30 из 32)\n" +
+            "lod.percent=off\n" +
+            "# lod.total: полная дальность в чанках (настоящие + LOD): 32, 48, 64, 96, 120\n" +
+            "lod.total=32\n" +
+            "# lod.detail: standard (клетка LOD 4x4 блока) или high (2x2 блока, в 4 раза больше данных). Нужен перезапуск\n" +
+            "lod.detail=standard\n" +
+            "# mobai.throttle: далёкие мобы думают реже (в дальней половине прорисовки раз в 4 тика, за её пределами раз в 16)\n" +
+            "mobai.throttle=true\n";
 
     private final Properties props;
 
@@ -109,7 +108,7 @@ public final class CoreConfig {
         try {
             if (Files.notExists(file)) {
                 Files.createDirectories(file.getParent());
-                Files.writeString(file, TEMPLATE, StandardCharsets.UTF_8);
+                Files.write(file, TEMPLATE.getBytes(StandardCharsets.UTF_8));
                 ctx.info("created config " + file);
             }
             try (InputStream in = Files.newInputStream(file);

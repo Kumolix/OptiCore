@@ -14,8 +14,11 @@ subprojects {
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        // Minecraft 1.21.x требует Java 21. Для локальной проверки на другом JDK: -PjavaRelease=17
-        options.release = Integer.parseInt((rootProject.findProperty('javaRelease') ?: '21').toString())
+        // Загрузчик, ядро, ремаппер и сервис Mixin собираются под Java 8: так они работают на любой версии Minecraft
+        // (1.12.2 и 1.16 идут на Java 8). Остальное (мод клиента, FabriCore) требует новой Java: по умолчанию 21.
+        def baseModules = ['loader', 'core', 'remap', 'mixin-support']
+        def fallback = baseModules.contains(project.name) ? '8' : '21'
+        options.release = Integer.parseInt((rootProject.findProperty('javaRelease') ?: fallback).toString())
     }
 
     tasks.withType(Jar).configureEach {
