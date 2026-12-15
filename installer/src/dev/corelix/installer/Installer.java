@@ -184,12 +184,29 @@ public final class Installer {
         p.put("type", "custom");
         p.put("created", now);
         p.put("lastUsed", now);
-        p.put("icon", "Furnace");
+        p.put("icon", profileIcon());
         p.put("lastVersionId", id);
         map.put(id, p);
         Files.copy(profiles, mc.resolve("launcher_profiles.json.bak"), StandardCopyOption.REPLACE_EXISTING);
         Files.writeString(profiles, Json.write(root), StandardCharsets.UTF_8);
         log.accept("Профиль «Corelix " + mcVersion + "» добавлен (копия: launcher_profiles.json.bak). Готово.");
+    }
+
+    /** Иконка профиля (data URI) из ресурса установщика; запасной вариант - стандартная иконка лаунчера. */
+    private static String profileIcon() {
+        try (java.io.InputStream in = Installer.class.getResourceAsStream("/corelix-icon.png")) {
+            if (in == null) {
+                return "Furnace";
+            }
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) {
+                out.write(buf, 0, n);
+            }
+            return "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+        } catch (IOException e) {
+            return "Furnace";
+        }
     }
 
     private static String get(HttpClient http, String url) throws IOException, InterruptedException {

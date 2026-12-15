@@ -7,6 +7,7 @@ DIST="$(cd "$1" && pwd)"; TAG="$2"; MC="$3"; OUT="$(realpath -m "$4")"
 W="$(mktemp -d)"
 mkdir -p "$W/classes" "$W/classes/bundle"
 javac -d "$W/classes" $(find "$ROOT/installer/src" -name '*.java')
+cp "$ROOT/installer/resources/corelix-icon.png" "$W/classes/corelix-icon.png"
 cp "$DIST/corelix-loader.jar" "$W/classes/bundle/corelix-loader.jar"
 echo "$TAG" > "$W/classes/bundle/VERSION"
 echo "$MC" > "$W/classes/bundle/MC_VERSION"
