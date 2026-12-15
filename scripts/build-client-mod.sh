@@ -36,7 +36,9 @@ if [ "$PROFILE" = lite ]; then
 fi
 if [ "$PROFILE" = lite ]; then
   # счётчики GL: в других версиях часть методов GlStateManager другая, поэтому цели необязательные
-  sed -i 's/@At("HEAD"))/@At("HEAD"), require = 0)/' "$SRC/dev/corelix/client/mixin/GlStateManagerMixin.java"
+  for m in GlStateManagerMixin LevelRendererMixin; do
+    sed -i -E 's/@At\("(HEAD|RETURN)"\)\)/@At("\1"), require = 0)/' "$SRC/dev/corelix/client/mixin/$m.java"
+  done
 fi
 for x in ${EXCLUDE//,/ }; do rm -f "$SRC/dev/corelix/client/mixin/$x.java"; done
 
