@@ -27,6 +27,12 @@ jobs:
           - {mc: '1.21.4', build: true}
           - {mc: '1.21.5', build: true}
           - {mc: '1.21.8', build: true}
+          - {mc: '1.21.2', build: true}
+          - {mc: '1.21.6', build: true}
+          - {mc: '1.21.7', build: true}
+          - {mc: '1.21.9', build: true}
+          - {mc: '1.21.10', build: true}
+          - {mc: '1.21.11', build: true}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

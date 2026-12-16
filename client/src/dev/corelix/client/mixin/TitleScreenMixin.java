@@ -39,8 +39,23 @@ public abstract class TitleScreenMixin extends Screen {
         quit.setX(quit.getX() + cut);
         quit.setWidth(quit.getWidth() - cut);
         int gx = options.getX() + options.getWidth() + gap;
-        addRenderableWidget(new GearButton(gx, options.getY(),
+        GearButton gear = addRenderableWidget(new GearButton(gx, options.getY(),
                 b -> this.minecraft.setScreen(new SettingsScreen(this)), Component.literal("Corelix: настройки")));
+        // защита от наложения: если на этой версии место занято другой кнопкой, сдвигаем шестерёнку вправо
+        for (int pass = 0; pass < 6; pass++) {
+            boolean moved = false;
+            for (GuiEventListener child : this.children()) {
+                if (child instanceof AbstractWidget w && w != gear && w != options && w != quit
+                        && w.getX() < gear.getX() + 20 && w.getX() + w.getWidth() > gear.getX()
+                        && w.getY() < gear.getY() + 20 && w.getY() + w.getHeight() > gear.getY()) {
+                    gear.setX(w.getX() + w.getWidth() + 4);
+                    moved = true;
+                }
+            }
+            if (!moved) {
+                break;
+            }
+        }
     }
 
     /**
