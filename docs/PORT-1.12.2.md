@@ -16,3 +16,12 @@
 3. Переносимое: профайлер, настройка кучи, окклюзионный culling сущностей, пул потоков.
 4. LOD из клиентских чанков + хранение на диске.
 5. FabriCore для 1.12.2 не делается (там Forge-экосистема, а не Fabric).
+
+## Результаты разведки CI (16.12.2026, workflow probe-1122 на main)
+
+- Версия JSON 1.12.2: `mainClass = net.minecraft.client.main.Main` (не LaunchWrapper), аргументы в `minecraftArguments`. Значит `CorelixMain` можно ставить как главный класс так же, как для современных версий; LaunchWrapper/Tweaker не нужны.
+- В `downloads` только `client` и `server`: официальных маппингов Mojang (`client_mappings`) нет.
+- Названия: Fabric-intermediary для 1.12.2 на maven.fabricmc.net нет (404). Есть Legacy Fabric: `net.legacyfabric:yarn:1.12.2+build.383` на maven.legacyfabric.net (в нём `mappings/mappings.tiny`, intermediary и named); intermediary Legacy Fabric лежит рядом (`net.legacyfabric:intermediary`), его путь надо уточнить в следующей разведке.
+- Клиент: LWJGL 2.9.x, Java 8; Mixin 0.8.x и ASM 9 из mixin-support на Java 8 запускаются.
+
+План базы: (1) разбор tiny в `remap` (official -> intermediary -> named) и режим `ClientRemapper` с ним; (2) скачивание маппингов в установщике; (3) отдельный мод `client-1.12` с Mob AI и профилировщиком на именах Legacy Yarn; (4) проверка Mixin в CI на настоящем клиенте.
