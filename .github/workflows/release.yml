@@ -74,6 +74,9 @@ jobs:
               || echo "intermediary для $V недоступен, пропускаю"
             echo "${TAG}" > "$D/VERSION"
             bash scripts/build-installer.sh "$D" "${TAG}" "$V" "extra/corelix-installer-${TAG}-mc${V}.jar"
+            # бандл для лаунчера Mobilix: он берёт corelix-bundle-<версия>.zip под свою версию Minecraft
+            (cd "$D" && zip -qr "../extra/corelix-bundle-${V}.zip" .)
+            sha256sum "extra/corelix-bundle-${V}.zip" | cut -d' ' -f1 > "extra/corelix-bundle-${V}.zip.sha256"
           done
           ls -l extra
 
@@ -82,5 +85,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release create "${TAG}" corelix-bundle.zip corelix-bundle.zip.sha256 "corelix-installer-${TAG}.jar" extra/*.jar \
+          gh release create "${TAG}" corelix-bundle.zip corelix-bundle.zip.sha256 "corelix-installer-${TAG}.jar" extra/* \
             --target "${GITHUB_SHA}" --title "Corelix ${TAG}" --generate-notes
