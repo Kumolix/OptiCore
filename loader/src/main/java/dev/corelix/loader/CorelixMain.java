@@ -72,7 +72,7 @@ public final class CorelixMain {
             }
             initMixin(loader, mods);
             dev.corelix.api.Mods.set(mods.stream()
-                    .map(m -> new dev.corelix.api.Mods.Info(m.id(), m.name(), m.version(), readIcon(m))).collect(java.util.stream.Collectors.toList()));
+                    .map(m -> new dev.corelix.api.Mods.Info(m.id(), m.name(), m.version(), readIcon(m), m.path(), m.icon())).collect(java.util.stream.Collectors.toList()));
         } catch (ModLoadException e) {
             Log.error(e.getMessage(), null);
             System.exit(1);

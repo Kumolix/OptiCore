@@ -10,6 +10,8 @@ public final class Mods {
         private final String name;
         private final String version;
         private final byte[] icon;
+        private final java.nio.file.Path path;
+        private final String iconPath;
 
         public Info(String id, String name, String version) {
             this(id, name, version, null);
@@ -17,6 +19,13 @@ public final class Mods {
 
         /** @param icon PNG-иконка мода или null */
         public Info(String id, String name, String version, byte[] icon) {
+            this(id, name, version, icon, null, null);
+        }
+
+        /** @param path jar мода (или null), @param iconPath путь к иконке внутри jar (или null) */
+        public Info(String id, String name, String version, byte[] icon, java.nio.file.Path path, String iconPath) {
+            this.path = path;
+            this.iconPath = iconPath;
             this.id = id;
             this.name = name;
             this.version = version;
@@ -25,6 +34,8 @@ public final class Mods {
 
         /** PNG-байты иконки мода или null, если иконки нет. */
         public byte[] icon() { return icon; }
+        public java.nio.file.Path path() { return path; }
+        public String iconPath() { return iconPath; }
 
         public String id() { return id; }
         public String name() { return name; }

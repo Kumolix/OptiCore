@@ -19,7 +19,8 @@ public record FabricModManifest(
         String accessWidener,
         List<String> provides,
         List<String> nestedJars,
-        Path path) {
+        Path path,
+        String icon) {
 
     /** Конфиг Mixin и среда, для которой он нужен ("*", "client" или "server"). */
     public record MixinConfig(String config, String environment) {}
@@ -98,7 +99,32 @@ public record FabricModManifest(
                 m.get("accessWidener") instanceof String aw ? aw : null,
                 List.copyOf(provides),
                 List.copyOf(nested),
-                jar);
+                jar,
+                icon(m.get("icon")));
+    }
+
+    /** Иконка: строка или объект {"размер": "путь"}; из объекта берётся самая большая. */
+    private static String icon(Object o) {
+        if (o instanceof String s) {
+            return s;
+        }
+        if (o instanceof Map<?, ?> om) {
+            String best = null;
+            int bestSize = -1;
+            for (Map.Entry<?, ?> e : om.entrySet()) {
+                try {
+                    int size = Integer.parseInt(String.valueOf(e.getKey()).trim());
+                    if (e.getValue() instanceof String v && size > bestSize) {
+                        best = v;
+                        bestSize = size;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // пропускаем ключи не из чисел
+                }
+            }
+            return best;
+        }
+        return null;
     }
 
     /** Точка входа это строка "pkg.Class" или "pkg.Class::method", либо объект {"value": "...", "adapter": "..."}. */

@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Подпись Corelix в левом верхнем углу главного меню. */
 @Mixin(TitleScreen.class)
@@ -40,6 +41,20 @@ public abstract class TitleScreenMixin extends Screen {
         int gx = options.getX() + options.getWidth() + gap;
         addRenderableWidget(new GearButton(gx, options.getY(),
                 b -> this.minecraft.setScreen(new SettingsScreen(this)), Component.literal("Corelix: настройки")));
+    }
+
+    /**
+     * Нажатие на шестерёнку обрабатывается первым и не доходит до соседних кнопок: на телефоне (Pojav) нажатие
+     * на иконку запускало «Quit Game», хотя на ПК всё работало.
+     */
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void corelix$gearFirst(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
+        for (GuiEventListener child : this.children()) {
+            if (child instanceof GearButton gear && gear.isMouseOver(mouseX, mouseY)) {
+                cir.setReturnValue(gear.mouseClicked(mouseX, mouseY, button));
+                return;
+            }
+        }
     }
 
     private AbstractWidget corelix$find(String key) {

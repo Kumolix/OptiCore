@@ -106,6 +106,9 @@ public final class FabricLoaderImpl implements FabricLoader {
         for (LoadedMod m : FabricRuntime.mods()) {
             out.add(new Container(m));
         }
+        for (LoadedMod m : FabricRuntime.virtualMods()) {
+            out.add(new Container(m));
+        }
         return out;
     }
 
@@ -374,7 +377,7 @@ public final class FabricLoaderImpl implements FabricLoader {
 
         @Override
         public Optional<String> getIconPath(int size) {
-            return Optional.empty();
+            return Optional.ofNullable(m.icon());
         }
 
         @Override

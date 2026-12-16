@@ -44,9 +44,44 @@ public final class FabricRuntime {
         return MODS;
     }
 
-    public static LoadedMod find(String id) {
+    private static volatile List<LoadedMod> virtual;
+
+    /**
+     * Моды Corelix в виде Fabric-модов (без точек входа и миксинов): их видят ModMenu и проверки
+     * {@code isModLoaded}. Если мод с таким id уже подключён как Fabric-мод, он не дублируется.
+     */
+    public static List<LoadedMod> virtualMods() {
+        List<LoadedMod> v = virtual;
+        if (v == null) {
+            v = new ArrayList<>();
+            for (Mods.Info i : Mods.loaded()) {
+                if (i.path() == null || findReal(i.id()) != null) {
+                    continue;
+                }
+                v.add(new LoadedMod(new FabricModManifest(i.id(), i.version(), i.name(), "*", Map.of(), Map.of(), Map.of(),
+                        List.of(), null, List.of(), List.of(), i.path(), i.iconPath()), i.path()));
+            }
+            virtual = v;
+        }
+        return v;
+    }
+
+    private static LoadedMod findReal(String id) {
         for (LoadedMod m : MODS) {
             if (m.manifest().id().equals(id) || m.manifest().provides().contains(id)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    public static LoadedMod find(String id) {
+        LoadedMod real = findReal(id);
+        if (real != null) {
+            return real;
+        }
+        for (LoadedMod m : virtualMods()) {
+            if (m.manifest().id().equals(id)) {
                 return m;
             }
         }

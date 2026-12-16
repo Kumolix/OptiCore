@@ -33,18 +33,47 @@ public final class Installer {
         Path dir = null;
         boolean nogui = false;
         boolean download = true;
+        boolean list = false;
+        String tag = null;
+        String mcOpt = null;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--dir": dir = Path.of(args[++i]); break;
                 case "--nogui": nogui = true; break;
                 case "--no-download": download = false; break;
+                case "--list": list = true; break;
+                case "--tag": tag = args[++i]; break;
+                case "--mc": mcOpt = args[++i]; break;
                 case "--help":
-                    System.out.println("java -jar corelix-installer.jar [--nogui] [--dir <папка .minecraft>] [--no-download]");
+                    System.out.println("java -jar corelix-installer.jar [--nogui] [--dir <папка .minecraft>] [--no-download] [--list] [--tag vX.Y.Z --mc 1.21.3]");
                     return;
                 default:
                     System.err.println("неизвестный параметр " + args[i]);
                     System.exit(2);
             }
+        }
+        if (list || tag != null) {
+            try {
+                List<Releases.Entry> all = Releases.fetch();
+                if (list) {
+                    for (Releases.Entry e : all) {
+                        System.out.println(e.tag + "\t" + e.mc);
+                    }
+                    return;
+                }
+                for (Releases.Entry e : all) {
+                    if (e.tag.equals(tag) && (mcOpt == null || e.mc.equals(mcOpt))) {
+                        Releases.installOnline(e, dir != null ? dir : defaultDir(), System.out::println);
+                        return;
+                    }
+                }
+                System.err.println("нет такой версии: " + tag + (mcOpt != null ? " / " + mcOpt : ""));
+                System.exit(1);
+            } catch (Exception e) {
+                System.err.println("Ошибка: " + e.getMessage());
+                System.exit(1);
+            }
+            return;
         }
         if (nogui || java.awt.GraphicsEnvironment.isHeadless()) {
             try {
@@ -69,6 +98,11 @@ public final class Installer {
             return Path.of(home, "Library", "Application Support", "minecraft");
         }
         return Path.of(home, ".minecraft");
+    }
+
+    /** Версия Corelix и Minecraft, встроенные в этот jar. */
+    static Releases.Entry embedded() throws IOException {
+        return new Releases.Entry(resource("VERSION"), resource("MC_VERSION"), null);
     }
 
     private static String resource(String name) throws IOException {

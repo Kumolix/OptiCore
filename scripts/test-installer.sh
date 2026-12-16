@@ -22,3 +22,8 @@ assert "old" in p["profiles"] and p["profiles"]["corelix-1.21.3"]["lastVersionId
 assert p["version"] == 3
 print("установщик: файлы, версия и профиль в порядке")
 PY
+
+# порядок списка версий (без сети)
+mkdir -p "$T/rt"
+javac -d "$T/rt" $(find "$ROOT/installer/src" -name '*.java') "$ROOT/scripts/fixtures/installer/ReleasesTest.java"
+java -cp "$T/rt" dev.corelix.installer.ReleasesTest

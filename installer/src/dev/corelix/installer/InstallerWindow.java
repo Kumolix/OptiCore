@@ -2,6 +2,7 @@ package dev.corelix.installer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -10,7 +11,9 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
+import java.awt.GridLayout;
 import java.nio.file.Path;
+import java.util.List;
 
 /** Окно установщика: папка игры и кнопка «Установить». */
 final class InstallerWindow {
@@ -24,11 +27,58 @@ final class InstallerWindow {
             JButton go = new JButton("Установить");
             JTextArea out = new JTextArea(10, 54);
             out.setEditable(false);
-            JPanel top = new JPanel();
-            top.add(new JLabel("Папка .minecraft:"));
-            top.add(dir);
-            top.add(go);
+            JPanel top = new JPanel(new GridLayout(0, 1, 0, 4));
+            JPanel row1 = new JPanel();
+            row1.add(new JLabel("Папка .minecraft:"));
+            row1.add(dir);
+            JComboBox<Releases.Entry> versions = new JComboBox<>();
+            versions.setPrototypeDisplayValue(new Releases.Entry("v00.00.00", "00.00.00", null));
+            JLabel status = new JLabel("Загружаю список версий...");
+            JPanel row2 = new JPanel();
+            row2.add(new JLabel("Версия:"));
+            row2.add(versions);
+            row2.add(go);
+            row2.add(status);
+            top.add(row1);
+            top.add(row2);
             top.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+            try {
+                versions.addItem(Installer.embedded());
+            } catch (Exception ex) {
+                go.setEnabled(false);
+                status.setText("в установщике нет встроенной версии");
+            }
+            Thread loader = new Thread(() -> {
+                String msg;
+                List<Releases.Entry> all = null;
+                try {
+                    all = Releases.fetch();
+                    msg = "Доступно версий: " + all.size();
+                } catch (Exception ex) {
+                    msg = "Нет сети, доступна только встроенная версия";
+                }
+                final List<Releases.Entry> list = all;
+                final String text = msg;
+                SwingUtilities.invokeLater(() -> {
+                    if (list != null) {
+                        Releases.Entry emb = versions.getItemCount() > 0 ? versions.getItemAt(0) : null;
+                        versions.removeAllItems();
+                        for (Releases.Entry e : list) {
+                            versions.addItem(e);
+                        }
+                        // встроенную версию нужно оставить доступной и без сети; в списке она уже есть, если релиз найден
+                        boolean found = emb != null && list.stream().anyMatch(e -> e.tag.equals(emb.tag) && e.mc.equals(emb.mc));
+                        if (emb != null && !found) {
+                            versions.insertItemAt(emb, 0);
+                        }
+                        versions.setSelectedIndex(0);
+                        go.setEnabled(true);
+                    }
+                    status.setText(text);
+                });
+            }, "corelix-releases");
+            loader.setDaemon(true);
+            loader.start();
             f.add(top, BorderLayout.NORTH);
             f.add(new JScrollPane(out), BorderLayout.CENTER);
             go.addActionListener(e -> {
@@ -36,8 +86,14 @@ final class InstallerWindow {
                 out.setText("");
                 Thread t = new Thread(() -> {
                     try {
-                        Installer.install(Path.of(dir.getText().trim()), true,
-                                s -> SwingUtilities.invokeLater(() -> out.append(s + "\n")));
+                        java.util.function.Consumer<String> log = s -> SwingUtilities.invokeLater(() -> out.append(s + "\n"));
+                        Releases.Entry sel = (Releases.Entry) versions.getSelectedItem();
+                        Path target = Path.of(dir.getText().trim());
+                        if (sel == null || sel.embedded()) {
+                            Installer.install(target, true, log);
+                        } else {
+                            Releases.installOnline(sel, target, log);
+                        }
                     } catch (Exception ex) {
                         SwingUtilities.invokeLater(() -> out.append("Ошибка: " + ex.getMessage() + "\n"));
                     }
