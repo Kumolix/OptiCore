@@ -42,8 +42,9 @@ if [ "$PROFILE" = lite ]; then
 fi
 if [ "$PROFILE" = legacy ]; then
   # только безопасное подмножество: без интерфейса, LOD и миксинов, чьи цели сильно отличаются между версиями
-  KEEP=" MobAiMixin MinecraftMixin DebugScreenOverlayMixin MinecraftCrashMixin "
-  rm -rf "$SRC/dev/corelix/client/lod" "$SRC/dev/corelix/client/gui"
+  KEEP=" MobAiMixin MinecraftMixin DebugScreenOverlayMixin MinecraftCrashMixin TitleScreenMixin "
+  rm -rf "$SRC/dev/corelix/client/lod"
+  rm -f "$SRC"/dev/corelix/client/gui/{GearButton,IconGfx,ModsScreen,SettingsScreen}.java
   EXCLUDE=""
   for f in "$SRC"/dev/corelix/client/mixin/*.java; do
     n="$(basename "$f" .java)"
@@ -78,7 +79,7 @@ PY
 : > "$ROOT/client/build/optional.txt"
 if [ "$PROFILE" = legacy ]; then
   # у legacy проверяется только Mob и F3, остальные классы клиента патчить не нужно
-  printf '%s\n' net.minecraft.client.gui.screens.TitleScreen net.minecraft.client.multiplayer.ClientPacketListener com.mojang.blaze3d.platform.GlStateManager net.minecraft.client.renderer.GameRenderer net.minecraft.client.renderer.LevelRenderer net.minecraft.client.gui.Gui net.minecraft.server.level.ChunkMap net.minecraft.client.gui.screens.PauseScreen net.minecraft.server.level.DistanceManager net.minecraft.client.renderer.entity.EntityRenderDispatcher net.minecraft.client.multiplayer.ClientLevel net.minecraft.client.Options net.minecraft.client.server.IntegratedServer net.minecraft.client.multiplayer.ClientChunkCache >> "$ROOT/client/build/optional.txt"
+  printf '%s\n' net.minecraft.client.multiplayer.ClientPacketListener com.mojang.blaze3d.platform.GlStateManager net.minecraft.client.renderer.GameRenderer net.minecraft.client.renderer.LevelRenderer net.minecraft.client.gui.Gui net.minecraft.server.level.ChunkMap net.minecraft.client.gui.screens.PauseScreen net.minecraft.server.level.DistanceManager net.minecraft.client.renderer.entity.EntityRenderDispatcher net.minecraft.client.multiplayer.ClientLevel net.minecraft.client.Options net.minecraft.client.server.IntegratedServer net.minecraft.client.multiplayer.ClientChunkCache >> "$ROOT/client/build/optional.txt"
 fi
 for x in ${EXCLUDE//,/ }; do
   case "$x" in
