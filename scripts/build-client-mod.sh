@@ -88,6 +88,9 @@ for x in ${EXCLUDE//,/ }; do
     OptionsMixin) echo net.minecraft.client.Options;;
     GlStateManagerMixin) echo com.mojang.blaze3d.platform.GlStateManager;;
     EntityRenderDispatcherMixin) echo net.minecraft.client.renderer.entity.EntityRenderDispatcher;;
+    DebugScreenOverlayMixin) echo net.minecraft.client.gui.components.DebugScreenOverlay;;
+    PauseScreenMixin) echo net.minecraft.client.gui.screens.PauseScreen;;
+    LevelRendererMixin) echo net.minecraft.client.renderer.LevelRenderer;;
   esac >> "$ROOT/client/build/optional.txt"
 done
 jar cf "$ROOT/client/build/corelix-client.jar" -C "$B" .
