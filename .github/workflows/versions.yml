@@ -10,9 +10,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ['1.14.4', '1.15.2', '1.16.5', '1.17.1', '1.18.2', '1.19.2', '1.19.4']
+        mc: ['1.21.3']
         build: [false]
         include:
+          - {mc: '1.14.4', build: true}
+          - {mc: '1.15.2', build: true}
+          - {mc: '1.16.5', build: true}
+          - {mc: '1.17.1', build: true}
+          - {mc: '1.18.2', build: true}
+          - {mc: '1.19.2', build: true}
+          - {mc: '1.19.4', build: true}
           - {mc: '1.20.1', build: true}
           - {mc: '1.20.4', build: true}
           - {mc: '1.20.6', build: true}

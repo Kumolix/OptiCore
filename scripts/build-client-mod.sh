@@ -40,6 +40,16 @@ if [ "$PROFILE" = lite ]; then
     sed -i -E 's/@At\("(HEAD|RETURN)"\)\)/@At("\1"), require = 0)/' "$SRC/dev/corelix/client/mixin/$m.java"
   done
 fi
+if [ "$PROFILE" = legacy ]; then
+  # только безопасное подмножество: без интерфейса, LOD и миксинов, чьи цели сильно отличаются между версиями
+  KEEP=" MobAiMixin MinecraftMixin DebugScreenOverlayMixin MinecraftCrashMixin "
+  rm -rf "$SRC/dev/corelix/client/lod" "$SRC/dev/corelix/client/gui"
+  EXCLUDE=""
+  for f in "$SRC"/dev/corelix/client/mixin/*.java; do
+    n="$(basename "$f" .java)"
+    case "$KEEP" in *" $n "*) ;; *) EXCLUDE="$EXCLUDE${EXCLUDE:+,}$n";; esac
+  done
+fi
 for x in ${EXCLUDE//,/ }; do rm -f "$SRC/dev/corelix/client/mixin/$x.java"; done
 
 javac -proc:none -nowarn --release "$JAVA" -cp "$W/client-mojmap.jar:$MIXIN_JAR:$LOADER:$ROOT/core/build/libs/corelix-core.jar:$MCLIBS" -d "$B" $(find "$SRC" -name '*.java')
@@ -63,9 +73,13 @@ for f in os.listdir(res):
         text = json.dumps(d, indent=2)
     open(os.path.join(out, f), 'w', encoding='utf-8').write(text)
 PY
-[ "$PROFILE" = lite ] && echo lite > "$B/corelix.lite"
+[ "$PROFILE" != full ] && echo "$PROFILE" > "$B/corelix.lite"
 # классы Minecraft, которые из-за исключённых миксинов патчить не нужно (для verify-mixin.sh)
 : > "$ROOT/client/build/optional.txt"
+if [ "$PROFILE" = legacy ]; then
+  # у legacy проверяется только Mob и F3, остальные классы клиента патчить не нужно
+  printf '%s\n' net.minecraft.client.gui.screens.TitleScreen net.minecraft.client.multiplayer.ClientPacketListener com.mojang.blaze3d.platform.GlStateManager net.minecraft.client.renderer.GameRenderer net.minecraft.client.renderer.LevelRenderer net.minecraft.client.gui.Gui net.minecraft.server.level.ChunkMap net.minecraft.client.gui.screens.PauseScreen net.minecraft.server.level.DistanceManager net.minecraft.client.renderer.entity.EntityRenderDispatcher net.minecraft.client.multiplayer.ClientLevel net.minecraft.client.Options net.minecraft.client.server.IntegratedServer net.minecraft.client.multiplayer.ClientChunkCache >> "$ROOT/client/build/optional.txt"
+fi
 for x in ${EXCLUDE//,/ }; do
   case "$x" in
     ClientChunkCacheMixin) echo net.minecraft.client.multiplayer.ClientChunkCache;;
