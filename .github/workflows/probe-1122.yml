@@ -1,0 +1,30 @@
+name: probe-1122
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Разведка 1.12.2
+        run: |
+          set -e
+          M=$(curl -fsSL https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)
+          U=$(echo "$M" | python3 -c "import sys,json;print([v['url'] for v in json.load(sys.stdin)['versions'] if v['id']=='1.12.2'][0])")
+          curl -fsSL "$U" -o v.json
+          python3 - <<'PY'
+          import json
+          v=json.load(open('v.json'))
+          print('mainClass', v['mainClass'])
+          print('args', v.get('minecraftArguments'))
+          print('client_mappings' in v['downloads'], list(v['downloads']))
+          print([l['name'] for l in v['libraries'] if 'launchwrapper' in l['name'] or 'lwjgl' in l['name'] or 'asm' in l['name']])
+          PY
+          curl -fsSL "$(python3 -c "import json;print(json.load(open('v.json'))['downloads']['client']['url'])")" -o client.jar
+          unzip -l client.jar | grep -E "^ .*(Minecraft|net/minecraft/client/main)" | head -5 || true
+          echo "--- intermediary 1.12.2"
+          curl -fsSL https://maven.fabricmc.net/net/fabricmc/intermediary/1.12.2/intermediary-1.12.2.jar -o im.jar && unzip -l im.jar
+          echo "--- legacy yarn"
+          curl -fsSL https://maven.legacyfabric.net/net/legacyfabric/yarn/maven-metadata.xml | head -30 || echo "нет legacyfabric yarn"
+          curl -fsSL https://maven.fabricmc.net/net/fabricmc/yarn/maven-metadata.xml | grep -E "1\.12\.2" | head -3 || echo "нет yarn 1.12.2 на fabricmc"
+          unzip -p im.jar mappings/mappings.tiny | head -20
+          unzip -p im.jar mappings/mappings.tiny | grep -E "^c\s+(bib|net/minecraft/client/Minecraft)" | head
