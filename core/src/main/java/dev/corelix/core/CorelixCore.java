@@ -20,6 +20,7 @@ public final class CorelixCore implements CorelixMod {
 
         profile = platform;
         executor = new CorelixExecutor(threads);
+        SystemInfo.log(ctx);
         ctx.info("profile=" + platform + ", worker threads=" + threads);
 
         if (System.getProperty("max.bg.threads") == null) {

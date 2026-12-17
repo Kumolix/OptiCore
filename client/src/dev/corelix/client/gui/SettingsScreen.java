@@ -58,7 +58,7 @@ public final class SettingsScreen extends Screen {
                     v -> "LOD detail: " + (v.equals("high") ? "2x2" : "4x4") + " blocks",
                     "Size of one LOD cell. 2x2 looks sharper but uses 4x the memory and sampling. Restart required.");
             }
-            addCycle(cfg, 0, top + 120, "mobai.throttle", "true", new String[] {"true", "false"},
+            addCycle(cfg, 0, dev.corelix.client.CorelixClient.LITE ? top + 96 : top + 120, "mobai.throttle", "true", new String[] {"true", "false"},
                     v -> "Far mob AI: " + (v.equals("true") ? "THROTTLED" : "FULL"),
                     "Mobs in the far half of the draw distance think every 4 ticks, beyond it every 16. Mobs with a target are not affected.");
             if (!dev.corelix.client.CorelixClient.LITE) {
@@ -104,6 +104,7 @@ public final class SettingsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        Backdrop.draw(this, g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(this.font, Component.literal("Corelix settings"), this.width / 2, 14, 0xFF55FF55);
     }

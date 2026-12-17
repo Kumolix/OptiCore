@@ -49,6 +49,7 @@ public final class ModsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        Backdrop.draw(this, g, mouseX, mouseY, partialTick);
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(this.font, Component.literal("Corelix " + Corelix.version()), this.width / 2, 14, 0xFF55FF55);
         g.drawCenteredString(this.font, Component.literal(Mods.loaded().size() + " mods"), this.width / 2, 28, 0xFFA0A0A0);
