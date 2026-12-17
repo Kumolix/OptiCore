@@ -44,7 +44,7 @@ if [ "$PROFILE" = legacy ]; then
   # только безопасное подмножество: без интерфейса, LOD и миксинов, чьи цели сильно отличаются между версиями
   KEEP=" MobAiMixin MinecraftMixin DebugScreenOverlayMixin MinecraftCrashMixin TitleScreenMixin "
   rm -rf "$SRC/dev/corelix/client/lod"
-  rm -f "$SRC"/dev/corelix/client/gui/{GearButton,IconGfx,ModsScreen,SettingsScreen}.java
+  rm -f "$SRC"/dev/corelix/client/gui/{GearButton,IconGfx,ModsScreen,SettingsScreen,Backdrop}.java
   EXCLUDE=""
   for f in "$SRC"/dev/corelix/client/mixin/*.java; do
     n="$(basename "$f" .java)"
