@@ -4,6 +4,14 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
       - name: Маппинги 1.21.3
         run: |
           set -e
@@ -30,3 +38,11 @@ jobs:
           javap -c -p -cp . net.fabricmc.fabric.api.event.Event | grep -n -B2 -A12 "static {}" | head -40
           cd .. && grep -P "\tm\t.*\tmethod_60655$" im.tiny
           grep -P "^c\t" im.tiny | grep -P "\tnet/minecraft/class_3359$"
+      - name: Ремап Event.class нашим ремаппером
+        run: |
+          gradle :remap:jar -q
+          ls remap/build/libs
+          mkdir out
+          java -cp remap/build/libs/'*' dev.corelix.remap.Cli remap-fabric client.txt im.tiny base.jar out/base.jar
+          cd out && mkdir x && cd x && unzip -q ../base.jar 'net/fabricmc/fabric/api/event/Event.class'
+          javap -c -p -cp . net.fabricmc.fabric.api.event.Event | grep -A8 "static {}"
