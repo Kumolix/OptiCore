@@ -23,3 +23,10 @@ jobs:
           grep -P "^c\t$G\t" im.tiny || echo "GT нет в tiny как $G"
           grep -P "^c\t[^\t]+\t" im.tiny | cut -f2 | sort | uniq -d | head
           echo "--- method_60655"; grep -P "\tm\t.*\tmethod_60655$" im.tiny
+      - name: Event.class из fabric-api-base
+        run: |
+          curl -fsSL "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api-base/0.4.49+d21566ae40/fabric-api-base-0.4.49+d21566ae40.jar" -o base.jar
+          mkdir ev && cd ev && unzip -q ../base.jar 'net/fabricmc/fabric/api/event/Event.class'
+          javap -c -p -cp . net.fabricmc.fabric.api.event.Event | grep -n -B2 -A12 "static {}" | head -40
+          cd .. && grep -P "\tm\t.*\tmethod_60655$" im.tiny
+          grep -P "^c\t" im.tiny | grep -P "\tnet/minecraft/class_3359$"
