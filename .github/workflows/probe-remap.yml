@@ -1,0 +1,25 @@
+name: probe-remap
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Маппинги 1.21.3
+        run: |
+          set -e
+          V=1.21.3
+          M=$(curl -fsSL https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)
+          U=$(echo "$M" | python3 -c "import sys,json;print([v['url'] for v in json.load(sys.stdin)['versions'] if v['id']=='$V'][0])")
+          curl -fsSL "$U" -o v.json
+          curl -fsSL "$(python3 -c "import json;print(json.load(open('v.json'))['downloads']['client_mappings']['url'])")" -o client.txt
+          curl -fsSL https://maven.fabricmc.net/net/fabricmc/intermediary/$V/intermediary-$V-v2.jar -o im.jar
+          unzip -p im.jar mappings/mappings.tiny > im.tiny
+          head -2 im.tiny
+          echo "--- class_2960 в tiny"; grep -P "^c\t[^\t]+\tnet/minecraft/class_2960\b" im.tiny
+          O=$(grep -P "^c\t[^\t]+\tnet/minecraft/class_2960\t?$" im.tiny | cut -f2); echo "obf=$O"
+          echo "--- Mojang по этому obf"; grep -E -- "-> ${O##*/}:$" client.txt
+          echo "--- GenericThread"; grep -E "rcon.thread.GenericThread ->" client.txt
+          G=$(grep -E "rcon.thread.GenericThread ->" client.txt | sed -E 's/.*-> (.*):/\1/'); echo "obf GT=$G"
+          grep -P "^c\t$G\t" im.tiny || echo "GT нет в tiny как $G"
+          grep -P "^c\t[^\t]+\t" im.tiny | cut -f2 | sort | uniq -d | head
+          echo "--- method_60655"; grep -P "\tm\t.*\tmethod_60655$" im.tiny

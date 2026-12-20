@@ -1,6 +1,7 @@
 package dev.corelix.client.mixin;
 
 import dev.corelix.client.CorelixClient;
+import dev.corelix.client.gui.GearIcon;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import dev.corelix.client.gui.SettingsScreen;
@@ -13,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,6 +23,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Подпись Corelix в левом верхнем углу главного меню. */
 @Mixin(TitleScreen.class)
 public abstract class TitleScreenMixin extends Screen {
+    @Unique private int corelix$gx = -100;
+    @Unique private int corelix$gy = -100;
+
     protected TitleScreenMixin() {
         super(Component.empty());
     }
@@ -39,7 +44,7 @@ public abstract class TitleScreenMixin extends Screen {
         quit.setX(quit.getX() + cut);
         quit.setWidth(quit.getWidth() - cut);
         int gx = options.getX() + options.getWidth() + gap;
-        Button gear = addRenderableWidget(Button.builder(Component.literal("C"),
+        Button gear = addRenderableWidget(Button.builder(Component.empty(),
                 b -> this.minecraft.setScreen(new SettingsScreen(this))).bounds(gx, options.getY(), 20, 20).build());
         // защита от наложения: если на этой версии место занято другой кнопкой, сдвигаем шестерёнку вправо
         for (int pass = 0; pass < 6; pass++) {
@@ -56,6 +61,8 @@ public abstract class TitleScreenMixin extends Screen {
                 break;
             }
         }
+        corelix$gx = gear.getX();
+        corelix$gy = gear.getY();
     }
 
     private AbstractWidget corelix$find(String key) {
@@ -71,5 +78,11 @@ public abstract class TitleScreenMixin extends Screen {
     @Inject(method = "render", at = @At("TAIL"))
     private void corelix$drawLabel(GuiGraphics graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         graphics.drawString(Minecraft.getInstance().font, CorelixClient.label(), 4, 4, 0xFF55FF55);
+    }
+
+    @Inject(method = "render", at = @At("TAIL"))
+    private void corelix$drawGear(GuiGraphics graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+        boolean hov = mouseX >= corelix$gx && mouseX < corelix$gx + 20 && mouseY >= corelix$gy && mouseY < corelix$gy + 20;
+        GearIcon.draw(graphics, corelix$gx, corelix$gy, hov);
     }
 }
