@@ -10,6 +10,10 @@ on:
       tag:
         description: 'Тег релиза (например v0.1.0)'
         required: true
+      dry:
+        description: 'Пробная сборка без публикации'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -40,7 +44,15 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: bash scripts/build-release.sh "${TAG}"
 
+      - name: Пробная сборка (артефакт)
+        if: ${{ inputs.dry }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release/*
+
       - name: Опубликовать релиз
+        if: ${{ !inputs.dry }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
