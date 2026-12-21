@@ -36,6 +36,7 @@ public final class Installer {
         boolean list = false;
         String tag = null;
         String mcOpt = null;
+        boolean fabricore = false;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--dir": dir = Path.of(args[++i]); break;
@@ -44,13 +45,23 @@ public final class Installer {
                 case "--list": list = true; break;
                 case "--tag": tag = args[++i]; break;
                 case "--mc": mcOpt = args[++i]; break;
+                case "--fabricore": fabricore = true; break;
                 case "--help":
-                    System.out.println("java -jar corelix-installer.jar [--nogui] [--dir <папка .minecraft>] [--no-download] [--list] [--tag vX.Y.Z --mc 1.21.3]");
+                    System.out.println("java -jar corelix-installer.jar [--nogui] [--dir <папка .minecraft>] [--no-download] [--list] [--tag vX.Y.Z] [--mc 1.21.3] [--fabricore]");
                     return;
                 default:
                     System.err.println("неизвестный параметр " + args[i]);
                     System.exit(2);
             }
+        }
+        if (mcOpt != null && tag == null && !list) {
+            try {
+                install(dir != null ? dir : defaultDir(), mcOpt, fabricore, download, System.out::println);
+            } catch (Exception e) {
+                System.err.println("Ошибка: " + e.getMessage());
+                System.exit(1);
+            }
+            return;
         }
         if (list || tag != null) {
             try {
@@ -63,7 +74,7 @@ public final class Installer {
                 }
                 for (Releases.Entry e : all) {
                     if (e.tag.equals(tag) && (mcOpt == null || e.mc.equals(mcOpt))) {
-                        Releases.installOnline(e, dir != null ? dir : defaultDir(), System.out::println);
+                        Releases.installOnline(e, dir != null ? dir : defaultDir(), fabricore, System.out::println);
                         return;
                     }
                 }
@@ -77,7 +88,7 @@ public final class Installer {
         }
         if (nogui || java.awt.GraphicsEnvironment.isHeadless()) {
             try {
-                install(dir != null ? dir : defaultDir(), download, System.out::println);
+                install(dir != null ? dir : defaultDir(), defaultMc(), fabricore, download, System.out::println);
             } catch (Exception e) {
                 System.err.println("Ошибка: " + e.getMessage());
                 System.exit(1);
@@ -100,9 +111,30 @@ public final class Installer {
         return Path.of(home, ".minecraft");
     }
 
-    /** Версия Corelix и Minecraft, встроенные в этот jar. */
-    static Releases.Entry embedded() throws IOException {
-        return new Releases.Entry(resource("VERSION"), resource("MC_VERSION"), null);
+    /** Версии Minecraft, встроенные в этот jar. */
+    static List<String> embeddedVersions() throws IOException {
+        return Releases.parseVersions(resource("versions.txt"));
+    }
+
+    /** Версия по умолчанию: 1.21.3, если встроена, иначе первая из списка. */
+    static String defaultMc() throws IOException {
+        List<String> all = embeddedVersions();
+        return all.contains("1.21.3") ? "1.21.3" : all.get(0);
+    }
+
+    /** Установки, встроенные в этот jar: по одной на версию Minecraft. */
+    static List<Releases.Entry> embedded() throws IOException {
+        String tag = resource("VERSION");
+        List<Releases.Entry> out = new ArrayList<>();
+        for (String mc : embeddedVersions()) {
+            out.add(new Releases.Entry(tag, mc, null));
+        }
+        out.sort(Releases.ORDER);
+        return out;
+    }
+
+    static boolean hasFabricore() {
+        return Installer.class.getResource("/bundle/fabricore/corelix-fabricore.jar") != null;
     }
 
     private static String resource(String name) throws IOException {
@@ -124,10 +156,18 @@ public final class Installer {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    /** Совместимость со старым вызовом (через рефлексию из других установщиков): версия по умолчанию, без FabriCore. */
     public static void install(Path mc, boolean download, Consumer<String> log) throws IOException, InterruptedException {
+        install(mc, defaultMc(), false, download, log);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static void install(Path mc, String mcVersion, boolean fabricore, boolean download, Consumer<String> log)
+            throws IOException, InterruptedException {
         String tag = resource("VERSION");
-        String mcVersion = resource("MC_VERSION");
+        if (!embeddedVersions().contains(mcVersion)) {
+            throw new IOException("в этом установщике нет Minecraft " + mcVersion + " (есть: " + embeddedVersions() + ")");
+        }
         String version = tag.startsWith("v") ? tag.substring(1) : tag;
         String id = "corelix-" + mcVersion;
         log.accept("Corelix " + tag + " для Minecraft " + mcVersion + ", папка: " + mc.toAbsolutePath());
@@ -138,16 +178,36 @@ public final class Installer {
         copyResource("corelix-loader.jar", loaderJar);
         log.accept("Загрузчик: " + mc.relativize(loaderJar));
 
-        // 2. остальные файлы бандла (список в files.txt): libs -> corelix/libs, mods -> mods, mappings -> mappings
+        // 2. файлы бандла (список в files.txt): libs -> corelix/libs, mods -> mods, clients/<mc> -> mods (только выбранная версия),
+        // fabricore -> mods (по желанию). Всё остальное для других версий пропускается.
+        Path mods = mc.resolve("mods");
+        Files.createDirectories(mods);
+        Files.deleteIfExists(mods.resolve("corelix-fabricore.jar"));
+        Files.deleteIfExists(mods.resolve("corelix-client.jar"));
         for (String line : resource("files.txt").split("\\R")) {
             String f = line.trim();
             if (f.isEmpty()) {
                 continue;
             }
-            Path target = f.startsWith("libs/") ? mc.resolve("corelix").resolve(f) : mc.resolve(f);
+            Path target;
+            if (f.startsWith("libs/")) {
+                target = mc.resolve("corelix").resolve(f);
+            } else if (f.startsWith("clients/")) {
+                if (!f.startsWith("clients/" + mcVersion + "/")) {
+                    continue;
+                }
+                target = mods.resolve("corelix-client.jar");
+            } else if (f.startsWith("fabricore/")) {
+                if (!fabricore) {
+                    continue;
+                }
+                target = mods.resolve("corelix-fabricore.jar");
+            } else {
+                target = mc.resolve(f);
+            }
             copyResource(f, target);
         }
-        log.accept("Файлы Corelix скопированы (mods, corelix/libs, mappings)");
+        log.accept("Файлы Corelix скопированы (mods, corelix/libs)" + (fabricore ? ", включая FabriCore" : ", FabriCore не установлен"));
 
         // 3. маппинги Mojang для ремапа клиента
         Path clientTxt = mc.resolve("corelix/mappings/client-" + mcVersion + ".txt");
@@ -197,7 +257,8 @@ public final class Installer {
         args.put("game", new ArrayList<>());
         args.put("jvm", new ArrayList<>(List.of(
                 "-Dcorelix.mappings=${game_directory}/corelix/mappings/client-" + mcVersion + ".txt",
-                "-Dcorelix.libs=${game_directory}/corelix/libs")));
+                "-Dcorelix.libs=${game_directory}/corelix/libs",
+                "-Dcorelix.mc=" + mcVersion)));
         ver.put("arguments", args);
         Path vdir = mc.resolve("versions").resolve(id);
         Files.createDirectories(vdir);

@@ -17,7 +17,7 @@ subprojects {
         // Загрузчик, ядро, ремаппер и сервис Mixin собираются под Java 8: так они работают на любой версии Minecraft
         // (1.12.2 и 1.16 идут на Java 8). Остальное (мод клиента, FabriCore) требует новой Java: по умолчанию 21.
         def baseModules = ['loader', 'core', 'remap', 'mixin-support']
-        def fallback = baseModules.contains(project.name) ? '8' : '21'
+        def fallback = baseModules.contains(project.name) ? '8' : (project.name == 'fabricore' ? '17' : '21')
         options.release = Integer.parseInt((rootProject.findProperty('javaRelease') ?: fallback).toString())
     }
 

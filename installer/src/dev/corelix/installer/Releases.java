@@ -34,11 +34,18 @@ final class Releases {
         final String tag;
         final String mc;
         final String url;
+        /** true: установщик универсальный (с 0.8.0), версия Minecraft и FabriCore передаются в install. */
+        final boolean universal;
 
         Entry(String tag, String mc, String url) {
+            this(tag, mc, url, false);
+        }
+
+        Entry(String tag, String mc, String url, boolean universal) {
             this.tag = tag;
             this.mc = mc;
             this.url = url;
+            this.universal = universal;
         }
 
         boolean embedded() {
@@ -86,11 +93,30 @@ final class Releases {
         if (r.statusCode() != 200) {
             throw new IOException("GitHub ответил HTTP " + r.statusCode());
         }
-        return parse(Json.parse(r.body()));
+        return parse(Json.parse(r.body()), url -> {
+            try {
+                HttpResponse<String> v = http.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofString());
+                return v.statusCode() == 200 ? v.body() : "";
+            } catch (IOException | InterruptedException e) {
+                return "";
+            }
+        });
+    }
+
+    /** Список версий Minecraft релиза из его файла corelix-versions.txt: по одной в строке. */
+    static List<String> parseVersions(String text) {
+        List<String> out = new ArrayList<>();
+        for (String line : text.split("\\R")) {
+            String v = line.trim();
+            if (v.matches("[0-9][0-9A-Za-z._-]{0,15}")) {
+                out.add(v);
+            }
+        }
+        return out;
     }
 
     @SuppressWarnings("unchecked")
-    static List<Entry> parse(Object json) {
+    static List<Entry> parse(Object json, java.util.function.Function<String, String> fetchText) {
         List<Entry> out = new ArrayList<>();
         for (Object rel : (List<Object>) json) {
             Map<String, Object> m = (Map<String, Object>) rel;
@@ -101,12 +127,27 @@ final class Releases {
             if (!(assets instanceof List)) {
                 continue;
             }
+            String versionsUrl = null;
+            for (Object a : (List<Object>) assets) {
+                Map<String, Object> am = (Map<String, Object>) a;
+                if ("corelix-versions.txt".equals(am.get("name"))) {
+                    versionsUrl = String.valueOf(am.get("browser_download_url"));
+                }
+            }
+            List<String> universalMcs = versionsUrl != null ? parseVersions(fetchText.apply(versionsUrl)) : new ArrayList<>();
             for (Object a : (List<Object>) assets) {
                 Map<String, Object> am = (Map<String, Object>) a;
                 Matcher mt = ASSET.matcher(String.valueOf(am.get("name")));
-                if (mt.matches()) {
-                    out.add(new Entry(mt.group(1), mt.group(2) != null ? mt.group(2) : DEFAULT_MC,
-                            String.valueOf(am.get("browser_download_url"))));
+                if (!mt.matches()) {
+                    continue;
+                }
+                String url = String.valueOf(am.get("browser_download_url"));
+                if (mt.group(2) == null && versionsUrl != null) {
+                    for (String mc : universalMcs) {
+                        out.add(new Entry(mt.group(1), mc, url, true));
+                    }
+                } else {
+                    out.add(new Entry(mt.group(1), mt.group(2) != null ? mt.group(2) : DEFAULT_MC, url));
                 }
             }
         }
@@ -115,7 +156,7 @@ final class Releases {
     }
 
     /** Скачивает установщик выбранной версии и вызывает его {@code Installer.install}. */
-    static void installOnline(Entry e, Path mcDir, Consumer<String> log) throws Exception {
+    static void installOnline(Entry e, Path mcDir, boolean fabricore, Consumer<String> log) throws Exception {
         log.accept("Скачиваю установщик " + e.tag + " для " + e.mc + "...");
         Path tmp = Files.createTempFile("corelix-installer-" + e.tag + "-" + e.mc, ".jar");
         tmp.toFile().deleteOnExit();
@@ -130,9 +171,14 @@ final class Releases {
         }
         try (URLClassLoader cl = new URLClassLoader(new URL[] {tmp.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
             Class<?> c = cl.loadClass("dev.corelix.installer.Installer");
-            Method m = c.getMethod("install", Path.class, boolean.class, Consumer.class);
             try {
-                m.invoke(null, mcDir, true, log);
+                if (e.universal) {
+                    Method m = c.getMethod("install", Path.class, String.class, boolean.class, boolean.class, Consumer.class);
+                    m.invoke(null, mcDir, e.mc, fabricore, true, log);
+                } else {
+                    Method m = c.getMethod("install", Path.class, boolean.class, Consumer.class);
+                    m.invoke(null, mcDir, true, log);
+                }
             } catch (java.lang.reflect.InvocationTargetException ex) {
                 Throwable t = ex.getCause() != null ? ex.getCause() : ex;
                 throw t instanceof Exception ? (Exception) t : new RuntimeException(t);

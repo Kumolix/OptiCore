@@ -318,6 +318,50 @@ public final class FabricRuntime {
         if (prop != null && Files.isRegularFile(Path.of(prop))) {
             return Path.of(prop).toAbsolutePath();
         }
+        return downloadIntermediary();
+    }
+
+    /** Бандл больше не возит intermediary: FabriCore сам скачивает его для текущей версии игры (один раз, кешируется). */
+    private static Path downloadIntermediary() {
+        String mc = System.getProperty("corelix.mc");
+        if (mc == null || !mc.matches("[0-9][0-9A-Za-z._-]{0,15}")) {
+            warn("Minecraft version unknown (corelix.mc), cannot fetch intermediary mappings");
+            return null;
+        }
+        try {
+            Path cache = Path.of(System.getProperty("corelix.cache", gameDir.resolve("corelix").resolve("cache").toString()))
+                    .toAbsolutePath().resolve("intermediary");
+            Files.createDirectories(cache);
+            Path out = cache.resolve("intermediary-" + mc + ".tiny");
+            if (Files.isRegularFile(out) && Files.size(out) > 0) {
+                return out;
+            }
+            String url = "https://maven.fabricmc.net/net/fabricmc/intermediary/" + mc + "/intermediary-" + mc + "-v2.jar";
+            info("downloading intermediary mappings for " + mc);
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "Corelix-FabriCore");
+            if (c.getResponseCode() != 200) {
+                warn("intermediary for " + mc + " not available: HTTP " + c.getResponseCode());
+                return null;
+            }
+            Path tmp = cache.resolve("intermediary-" + mc + ".tiny.part");
+            try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(c.getInputStream())) {
+                for (java.util.zip.ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                    if (e.getName().equals("mappings/mappings.tiny")) {
+                        Files.copy(z, tmp, StandardCopyOption.REPLACE_EXISTING);
+                        Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
+                        return out;
+                    }
+                }
+            } finally {
+                c.disconnect();
+            }
+            warn("no mappings.tiny in intermediary jar for " + mc);
+        } catch (IOException | RuntimeException e) {
+            warn("cannot fetch intermediary mappings: " + e);
+        }
         return null;
     }
 

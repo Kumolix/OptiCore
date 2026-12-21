@@ -44,6 +44,11 @@ public final class CorelixMain {
         try {
             List<Path> classpath = classpathPaths();
             List<Path> libs = discoverLibs(gameDir);
+            String detectedMc = McVersion.detect(classpath); // до ремапа: у ремапнутого jar version.json может не быть
+            if (detectedMc != null) {
+                System.setProperty("corelix.mc", detectedMc);
+                Log.info("Minecraft " + detectedMc);
+            }
 
             String mappings = System.getProperty("corelix.mappings");
             if (mappings != null && !dev.corelix.api.Io.blank(mappings)) {
@@ -62,8 +67,7 @@ public final class CorelixMain {
             loader = new CorelixClassLoader(toUrls(all), CorelixMain.class.getClassLoader());
             Thread.currentThread().setContextClassLoader(loader);
 
-            mods = DependencySorter.sort(ModDiscovery.discover(java.nio.file.Paths.get(System.getProperty("corelix.mods",
-                    gameDir.resolve("mods").toString())).toAbsolutePath().normalize()));
+            mods = DependencySorter.sort(discoverMods(gameDir, classpath));
             for (ModManifest mod : mods) {
                 loader.addPath(mod.path());
             }
@@ -88,6 +92,47 @@ public final class CorelixMain {
         } catch (InvocationTargetException e) {
             throw e.getCause() != null ? e.getCause() : e;
         }
+    }
+
+    /**
+     * Папки с модами: corelix.mods (можно несколько через разделитель пути; по умолчанию gameDir/mods) и, если рядом
+     * с первой есть папка clients (универсальный бандл), клиентский мод именно этой версии Minecraft.
+     */
+    private static List<ModManifest> discoverMods(Path gameDir, List<Path> classpath) {
+        String prop = System.getProperty("corelix.mods", gameDir.resolve("mods").toString());
+        List<ModManifest> all = new ArrayList<>();
+        Path first = null;
+        for (String part : prop.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            if (part.trim().isEmpty()) {
+                continue;
+            }
+            Path dir = java.nio.file.Paths.get(part.trim()).toAbsolutePath().normalize();
+            if (first == null) {
+                first = dir;
+            }
+            all.addAll(ModDiscovery.discover(dir));
+        }
+        if (first != null && first.getParent() != null && Files.isDirectory(first.getParent().resolve("clients"))) {
+            String mc = McVersion.detect(classpath);
+            if (mc == null) {
+                Log.warn("Minecraft version not detected (set -Dcorelix.mc), client mod is not loaded");
+            } else {
+                System.setProperty("corelix.mc", mc);
+                Path cdir = first.getParent().resolve("clients").resolve(mc);
+                if (Files.isDirectory(cdir)) {
+                    all.addAll(ModDiscovery.discover(cdir));
+                } else {
+                    Log.warn("no Corelix client mod for Minecraft " + mc + " (vanilla optimizations only from core)");
+                }
+            }
+        }
+        if (System.getProperty("corelix.mc") == null) {
+            String mc = McVersion.detect(classpath);
+            if (mc != null) {
+                System.setProperty("corelix.mc", mc);
+            }
+        }
+        return all;
     }
 
     private static void initMod(ModManifest mod, Path gameDir, CorelixClassLoader loader) {
