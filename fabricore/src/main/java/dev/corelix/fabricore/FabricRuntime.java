@@ -128,6 +128,11 @@ public final class FabricRuntime {
             return;
         }
         Path clientTxt = Path.of(mappings).toAbsolutePath();
+        if (!intermediaryMatches(tiny, clientTxt)) {
+            ctx.warn("intermediary.tiny does not match this Minecraft version (a bundle for another version?), "
+                    + "Fabric mods are not loaded. Use the Corelix bundle built for your Minecraft version");
+            return;
+        }
         Path cacheDir = Path.of(System.getProperty("corelix.cache", gameDir.resolve("corelix").resolve("cache").toString()))
                 .toAbsolutePath().resolve("fabric");
         Files.createDirectories(cacheDir);
@@ -314,6 +319,40 @@ public final class FabricRuntime {
             return Path.of(prop).toAbsolutePath();
         }
         return null;
+    }
+
+    /**
+     * Intermediary и client.txt должны быть от одной версии игры: обфусцированное имя Minecraft в tiny обязано
+     * превращаться в net.minecraft.client.Minecraft. Иначе ремап тихо даёт мусор (NoSuchMethodError на чужих классах).
+     */
+    static boolean intermediaryMatches(Path tiny, Path clientTxt) {
+        try {
+            String obf = null;
+            try (java.io.BufferedReader r = Files.newBufferedReader(tiny, StandardCharsets.UTF_8)) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    if (line.startsWith("c\t") && line.endsWith("\tnet/minecraft/class_310")) {
+                        obf = line.split("\t")[1];
+                        break;
+                    }
+                }
+            }
+            if (obf == null) {
+                return false;
+            }
+            String want = "net.minecraft.client.Minecraft -> " + obf + ":";
+            try (java.io.BufferedReader r = Files.newBufferedReader(clientTxt, StandardCharsets.UTF_8)) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    if (line.equals(want)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (IOException e) {
+            return true; // не смогли проверить: не мешаем загрузке
+        }
     }
 
     private static String key(Path jar, String mapsSig) throws IOException {
