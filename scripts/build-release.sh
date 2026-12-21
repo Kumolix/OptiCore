@@ -30,3 +30,6 @@ rm -rf dist/fabricore
 cp dist/versions.txt release/corelix-versions.txt
 (cd release && for f in corelix-bundle.zip corelix-fabricore.jar; do sha256sum "$f" | cut -d' ' -f1 > "$f.sha256"; done)
 ls -l release
+# сквозная проверка бандла: загрузчик сам находит клиентский мод по версии игры
+bash scripts/test-bundle.sh release/corelix-bundle.zip 1.21.3
+bash scripts/test-bundle.sh release/corelix-bundle.zip 1.20.1
