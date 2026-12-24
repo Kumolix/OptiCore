@@ -36,7 +36,7 @@ public final class Installer {
         boolean list = false;
         String tag = null;
         String mcOpt = null;
-        boolean fabricore = false;
+        boolean fabricore = false; // FabriCore больше не входит в установщик (отдельный репозиторий)
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--dir": dir = Path.of(args[++i]); break;
@@ -45,9 +45,8 @@ public final class Installer {
                 case "--list": list = true; break;
                 case "--tag": tag = args[++i]; break;
                 case "--mc": mcOpt = args[++i]; break;
-                case "--fabricore": fabricore = true; break;
                 case "--help":
-                    System.out.println("java -jar corelix-installer.jar [--nogui] [--dir <папка .minecraft>] [--no-download] [--list] [--tag vX.Y.Z] [--mc 1.21.3] [--fabricore]");
+                    System.out.println("java -jar corelix-installer.jar [--nogui] [--dir <папка .minecraft>] [--no-download] [--list] [--tag vX.Y.Z] [--mc 1.21.3]");
                     return;
                 default:
                     System.err.println("неизвестный параметр " + args[i]);
@@ -133,10 +132,6 @@ public final class Installer {
         return out;
     }
 
-    static boolean hasFabricore() {
-        return Installer.class.getResource("/bundle/fabricore/corelix-fabricore.jar") != null;
-    }
-
     private static String resource(String name) throws IOException {
         try (InputStream in = Installer.class.getResourceAsStream("/bundle/" + name)) {
             if (in == null) {
@@ -197,11 +192,6 @@ public final class Installer {
                     continue;
                 }
                 target = mods.resolve("corelix-client.jar");
-            } else if (f.startsWith("fabricore/")) {
-                if (!fabricore) {
-                    continue;
-                }
-                target = mods.resolve("corelix-fabricore.jar");
             } else {
                 target = mc.resolve(f);
             }

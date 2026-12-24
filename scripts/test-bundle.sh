@@ -21,6 +21,4 @@ echo "$OUT" | head -30
 grep -q "Minecraft $MC" <<<"$OUT" || { echo "ПРОВАЛ: версия не определена"; exit 1; }
 grep -q "mod corelix-client" <<<"$OUT" || { echo "ПРОВАЛ: клиентский мод $MC не подхвачен"; exit 1; }
 grep -q "no Corelix client mod" <<<"$OUT" && { echo "ПРОВАЛ: нет клиента для $MC"; exit 1; }
-[ -f "$T/b/fabricore/corelix-fabricore.jar" ] || { echo "ПРОВАЛ: в бандле нет fabricore/"; exit 1; }
-grep -q "corelix-fabricore" <<<"$OUT" && { echo "ПРОВАЛ: FabriCore загрузился без запроса"; exit 1; }
 echo "бандл: версия $MC определена, клиентский мод подхвачен"

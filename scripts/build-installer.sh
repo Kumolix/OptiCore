@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Собирает универсальный установщик для официального лаунчера: dist/ (бандл со всеми версиями) + код installer.
-# dist/: corelix-loader.jar, libs/, mods/ (corelix-core), clients/<mc>/corelix-client.jar, versions.txt, опционально fabricore/corelix-fabricore.jar
+# dist/: corelix-loader.jar, libs/, mods/ (corelix-core), clients/<mc>/corelix-client.jar, versions.txt
 # Использование: scripts/build-installer.sh <папка dist> <тег> <выходной jar>
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,7 +13,7 @@ cp "$DIST/corelix-loader.jar" "$W/classes/bundle/corelix-loader.jar"
 cp "$DIST/versions.txt" "$W/classes/bundle/versions.txt"
 echo "$TAG" > "$W/classes/bundle/VERSION"
 : > "$W/classes/bundle/files.txt"
-for sub in mods libs clients fabricore; do
+for sub in mods libs clients; do
   [ -d "$DIST/$sub" ] || continue
   while IFS= read -r f; do
     rel="${f#$DIST/}"

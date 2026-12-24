@@ -19,11 +19,8 @@ for V in $(grep -v '^#' client/versions.conf | grep -v '^$' | cut -d'|' -f1); do
   cp client/build/corelix-client.jar "dist/clients/$V/"
   echo "$V" >> dist/versions.txt
 done
-# FabriCore: папка fabricore/ внутри бандла, в mods по умолчанию не попадает
-mkdir -p dist/fabricore
-cp fabricore/build/libs/corelix-fabricore.jar dist/fabricore/
 bash scripts/build-installer.sh dist "$TAG" "release/corelix-installer-${TAG}.jar"
-# бандл для лаунчеров (Mobilix): FabriCore лежит в fabricore/ и по умолчанию не грузится (загрузчик сканирует только mods и clients)
+# бандл для лаунчеров (Mobilix): один zip со всеми версиями
 (cd dist && zip -qr ../release/corelix-bundle.zip .)
 cp dist/versions.txt release/corelix-versions.txt
 (cd release && for f in corelix-bundle.zip; do sha256sum "$f" | cut -d' ' -f1 > "$f.sha256"; done)

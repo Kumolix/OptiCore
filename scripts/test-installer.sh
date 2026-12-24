@@ -3,10 +3,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"
-mkdir -p "$T/dist/mods" "$T/dist/libs" "$T/dist/clients/1.21.3" "$T/dist/clients/1.20.1" "$T/dist/fabricore" "$T/mc" "$T/mc2"
+mkdir -p "$T/dist/mods" "$T/dist/libs" "$T/dist/clients/1.21.3" "$T/dist/clients/1.20.1" "$T/mc" "$T/mc2"
 echo x > "$T/dist/corelix-loader.jar"; echo x > "$T/dist/mods/corelix-core.jar"; echo x > "$T/dist/libs/asm.jar"
 echo c213 > "$T/dist/clients/1.21.3/corelix-client.jar"; echo c201 > "$T/dist/clients/1.20.1/corelix-client.jar"
-echo fc > "$T/dist/fabricore/corelix-fabricore.jar"
 printf '1.21.3\n1.20.1\n' > "$T/dist/versions.txt"
 echo '{"profiles":{"old":{"name":"Old","lastVersionId":"1.20.1"}},"version":3}' > "$T/mc/launcher_profiles.json"
 bash "$ROOT/scripts/build-installer.sh" "$T/dist" v9.9.9 "$T/inst.jar"
@@ -17,7 +16,6 @@ for f in libraries/dev/corelix/corelix-loader/9.9.9/corelix-loader-9.9.9.jar mod
   [ -f "$T/mc/$f" ] || { echo "НЕТ $f"; exit 1; }
 done
 [ "$(cat "$T/mc/mods/corelix-client.jar")" = c201 ] || { echo "в mods не клиент 1.20.1"; exit 1; }
-[ ! -e "$T/mc/mods/corelix-fabricore.jar" ] || { echo "FabriCore поставился без флага"; exit 1; }
 python3 - "$T/mc" <<'PY'
 import json, sys
 mc = sys.argv[1]
@@ -31,13 +29,9 @@ assert p["version"] == 3
 print("установщик: файлы, версия и профиль в порядке")
 PY
 
-# другая версия + FabriCore, в ту же папку: клиент заменяется
-java -jar "$T/inst.jar" --nogui --no-download --mc 1.21.3 --fabricore --dir "$T/mc"
-[ "$(cat "$T/mc/mods/corelix-client.jar")" = c213 ] || { echo "клиент не заменился"; exit 1; }
-[ -f "$T/mc/mods/corelix-fabricore.jar" ] || { echo "нет FabriCore"; exit 1; }
-# повторная установка без флага убирает FabriCore
+# другая версия в ту же папку: клиент заменяется
 java -jar "$T/inst.jar" --nogui --no-download --mc 1.21.3 --dir "$T/mc"
-[ ! -e "$T/mc/mods/corelix-fabricore.jar" ] || { echo "FabriCore не убрался"; exit 1; }
+[ "$(cat "$T/mc/mods/corelix-client.jar")" = c213 ] || { echo "клиент не заменился"; exit 1; }
 # версии, которой нет в установщике
 if java -jar "$T/inst.jar" --nogui --no-download --mc 1.19.4 --dir "$T/mc2" 2>/dev/null; then echo "должна быть ошибка"; exit 1; fi
 
