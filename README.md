@@ -32,8 +32,7 @@
 | Файл | Что это |
 |---|---|
 | `corelix-installer-<тег>.jar` | один универсальный установщик для официального лаунчера: в окне выбираются версия Minecraft и галочка FabriCore (по умолчанию выключена); `--nogui --mc 1.21.3 [--fabricore]` |
-| `corelix-bundle.zip` + `.sha256` | один бандл для лаунчеров (Mobilix): загрузчик, libs, `mods/corelix-core.jar` и `clients/<версия>/corelix-client.jar` для каждой версии; загрузчик сам выбирает клиентский мод по версии игры |
-| `corelix-fabricore.jar` + `.sha256` | FabriCore отдельно и необязательно: кладётся в `mods` (на ПК) или рядом через `-Dcorelix.mods=папка1<разделитель>папка2` (в лаунчере); intermediary для версии игры скачивает сам |
+| `corelix-bundle.zip` + `.sha256` | один бандл для лаунчеров (Mobilix): загрузчик, libs, `mods/corelix-core.jar` и `clients/<версия>/corelix-client.jar` для каждой версии; загрузчик сам выбирает клиентский мод по версии игры. FabriCore лежит в `fabricore/` и по умолчанию не грузится: лаунчер добавляет эту папку в `-Dcorelix.mods=<бандл>/mods<разделитель><бандл>/fabricore`, когда включены Fabric-моды (intermediary для версии игры FabriCore скачивает сам) |
 | `corelix-versions.txt` | список версий Minecraft, которые есть в релизе |
 
 Параметры версий (Java, наложения, исключённые миксины) лежат в `client/versions.conf`, различия API в `client/compat/`.
